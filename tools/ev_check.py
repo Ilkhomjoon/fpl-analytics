@@ -106,8 +106,11 @@ def check(cfg: Config, gw: int) -> None:
     live = {e["id"]: e["stats"] for e in client.event_live(gw).get("elements", [])}
     if not live:
         sys.exit(f"GW{gw} natijalari hali yo'q.")
-    if not event.get("finished"):
+    from fplbrain import h2h
+    if gw not in h2h.finished_events(client.bootstrap(), client.fixtures()):
         print(f"DIQQAT: GW{gw} hali tugamagan — raqamlar to'liq emas.\n")
+    elif not event.get("finished"):
+        print(f"(GW{gw}: barcha o'yinlar tugagan; FPL yakuniy tekshiruvni hali qo'ymagan.)\n")
 
     def pts(element) -> int:
         return int((live.get(int(element)) or {}).get("total_points") or 0)

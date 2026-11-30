@@ -94,13 +94,19 @@ def build(client, cfg) -> dict:
     positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
     names = {e["id"]: e.get("web_name", "?") for e in bootstrap["elements"]}
     events = {e["id"]: e for e in bootstrap["events"]}
+    try:
+        fixtures = client.fixtures()
+    except Exception as exc:
+        log.warning("uchrashuvlar olinmadi: %s", exc)
+        fixtures = []
+    done = h2h.finished_events(bootstrap, fixtures)
 
     rows = []
     totals = {"model": 0, "experts": 0, "n": 0, "wins": 0, "draws": 0,
               "live_n": 0, "live_model": 0, "live_experts": 0}
     for record in h2h.all_records(cfg.store_dir):
         gw = record["gw"]
-        finished = bool(events.get(gw, {}).get("finished"))
+        finished = gw in done
         stats = _stats(client, gw) if finished else {}
         live = bool(record.get("model"))
         model = _side(record.get("model") or record.get("model_backtest"),

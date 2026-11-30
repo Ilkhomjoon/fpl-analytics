@@ -302,3 +302,18 @@ def test_kutilma_11_lik_va_kapitan_ikkilanadi():
     evs.pop(lineup.xi[0])                                # bahosi yo'q o'yinchi — 0
     assert h2h.expected_points(lineup, evs, 12) == pytest.approx(9 * 3.0 + 7.0 * 2)
     assert h2h.expected_points(lineup, evs, 13) == 0.0   # boshqa tur uchun baho yo'q
+
+def test_barcha_oyinlari_tugagan_tur_tayyor_sanaladi():
+    """FPL `finished` belgisini kech qo'yadi — o'yinlar tugagan bo'lsa, kutib o'tirilmaydi."""
+    bootstrap = {"events": [{"id": 11, "finished": True}, {"id": 12, "finished": False},
+                            {"id": 13, "finished": False}]}
+    fixtures = [
+        {"event": 12, "finished": True}, {"event": 12, "finished": True},
+        # 13-tur: bitta o'yin hali vaqtincha (bonussiz) tugagan
+        {"event": 13, "finished": True},
+        {"event": 13, "finished": False, "finished_provisional": True},
+        {"event": None, "finished": True},                 # ko'chirilgan, turi noma'lum
+    ]
+    assert h2h.finished_events(bootstrap, fixtures) == {11, 12}
+    # Uchrashuvlar olinmasa — faqat FPL belgisiga tayaniladi
+    assert h2h.finished_events(bootstrap, None) == {11}

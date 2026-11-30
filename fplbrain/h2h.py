@@ -217,6 +217,25 @@ def parse_lineup(text: str, elements: list[dict]) -> tuple[Lineup, list[str]]:
     return lineup, errors
 
 
+def finished_events(bootstrap: dict, fixtures: list[dict] | None) -> set[int]:
+    """Natijasi tayyor turlar.
+
+    FPL turga `finished` belgisini oxirgi o'yindan **bir-ikki kun keyin**,
+    yakuniy tekshiruvdan so'ng qo'yadi. Unga qarab o'tirilsa, hamma o'yin
+    tugab, bonuslar qo'shilgan bo'lsa ham tur "hali tugamagan" ko'rinadi va
+    hisobga kirmaydi (GW12 da shunday bo'lgan). Shuning uchun **barcha
+    o'yinlari tugagan** tur ham tayyor sanaladi: o'yindagi `finished` belgisi
+    bonus qo'shilgandan keyin qo'yiladi (`finished_provisional` — undan oldin).
+    """
+    done = {e["id"] for e in bootstrap.get("events", []) if e.get("finished")}
+    by_event: dict[int, list[bool]] = {}
+    for f in fixtures or []:
+        if f.get("event") is not None:
+            by_event.setdefault(f["event"], []).append(bool(f.get("finished")))
+    done |= {gw for gw, flags in by_event.items() if flags and all(flags)}
+    return done
+
+
 def expected_points(lineup: Lineup, ev_by_element: dict, event: int) -> float:
     """Tarkibning kutilayotgan ochkosi — **model bahosi bilan**: 11 lik + kapitan.
 

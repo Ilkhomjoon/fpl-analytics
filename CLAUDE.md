@@ -354,6 +354,7 @@ Har biri haqiqatan sodir bo'lgan va test bilan qulflangan.
 | 18 | "O'ynamadi" → boshlash ≤ 0.45; "zaxiradan qisqa" → ≤ 0.55 | O'lchangan: 0.09–0.41 va 0.13–0.24 (`state_start_prob`) |
 | 19 | Toza darvoza = jamoaniki | O'yinchi maydonda bo'lgan vaqt uchun: `exp(−λ × daqiqa/90) × 1.04` |
 | 20 | Ro'yxat rejimida o'rnini yo'qotgan o'yinchi mavsum o'rtachasi bilan | `event_points` — so'nggi o'yin izi (faqat jamoa turni tugatgan bo'lsa) |
+| 21 | Tur natijasi FPL ning `event.finished` belgisini kutadi | Belgi oxirgi o'yindan 1–2 kun keyin qo'yiladi; **barcha o'yinlari `finished`** bo'lgan tur ham tayyor (`h2h.finished_events`). GW12 da H2H jadvali va sahifa shu sabab "yuklanmagan" |
 
 ### Haqiqiy FPL javobi (test uchun etalon)
 

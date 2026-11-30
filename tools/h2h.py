@@ -124,8 +124,11 @@ def score(cfg: Config, gw: int) -> None:
     stats = _live(client, gw)
     positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
     event = next((e for e in bootstrap["events"] if e["id"] == gw), {})
-    if not event.get("finished"):
+    if gw not in h2h.finished_events(bootstrap, client.fixtures()):
         print(f"DIQQAT: GW{gw} hali tugamagan — raqamlar to'liq emas.")
+    elif not event.get("finished"):
+        print(f"(GW{gw}: barcha o'yinlar tugagan; FPL yakuniy tekshiruvni hali qo'ymagan — "
+              "kamdan-kam hollarda ochko 1-2 taga o'zgarishi mumkin.)")
     print(f"=== GW{gw} ===")
     for side, title in (("model", "MODEL"), ("experts", "EKSPERTLAR")):
         lineup = h2h.Lineup.from_dict(record.get(side))
@@ -151,11 +154,12 @@ def table(cfg: Config) -> None:
     positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
     events = {e["id"]: e for e in bootstrap["events"]}
     real = _entry_points(client, EXPERT_ENTRY)
+    done = h2h.finished_events(bootstrap, client.fixtures())
     print("  GW   model  ekspert   farq   FPLUzb  FPL o'rt")
     wins = total_m = total_e = n = 0
     for record in h2h.all_records(cfg.store_dir):
         gw = record["gw"]
-        if not events.get(gw, {}).get("finished"):
+        if gw not in done:
             continue
         stats = _live(client, gw)
         got = {}
@@ -187,7 +191,7 @@ def import_xlsx(cfg: Config, path: str) -> None:
     import json
     client = _client(cfg)
     bootstrap = client.bootstrap()
-    finished = [e["id"] for e in bootstrap["events"] if e.get("finished")]
+    finished = sorted(h2h.finished_events(bootstrap, client.fixtures()))
     points = {gw: {i: s[1] for i, s in _live(client, gw).items()} for gw in finished}
     positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
     for rec in h2h.read_workbook(path, bootstrap["elements"], points):
@@ -204,6 +208,9 @@ def import_xlsx(cfg: Config, path: str) -> None:
                 print(f"  (GW{gw} kutilmasi hisoblanmadi: {type(exc).__name__})")
         record = h2h.load(cfg.store_dir, gw)
         record["gw"] = gw
+        if not team.expected:
+            # Deadline oldidan saqlangan model bahosi qayta importda yo'qolmasin
+            team.expected = float((record.get("experts") or {}).get("expected") or 0.0)
         record["experts"] = dict(team.as_dict(), note="GW Team (jadval)")
         record.pop("experts_all", None)
         managers = rec["managers"]
