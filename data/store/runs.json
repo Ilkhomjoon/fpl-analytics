@@ -1,14 +1,6 @@
 [
  {
   "mode": "daily",
-  "at": "2026-08-30T12:44:15.050833+05:00",
-  "event": 3,
-  "horizon_ev": 141.222,
-  "best_move": "James (5.5) + Calafiori (5.5) ➜ Guéhi (6.0) + Tarkowski (6.0)",
-  "captain": "Szoboszlai"
- },
- {
-  "mode": "daily",
   "at": "2026-08-30T12:50:51.743460+05:00",
   "event": 3,
   "horizon_ev": 141.222,
@@ -956,6 +948,14 @@
   "at": "2026-11-30T14:18:30.651398+05:00",
   "event": 13,
   "horizon_ev": 236.061,
+  "best_move": "Maguire (4.5) ➜ Hill (5.7)",
+  "captain": "Haaland"
+ },
+ {
+  "mode": "deadline",
+  "at": "2026-12-01T21:54:09.836639+05:00",
+  "event": 13,
+  "horizon_ev": 236.029,
   "best_move": "Maguire (4.5) ➜ Hill (5.7)",
   "captain": "Haaland"
  }
