@@ -317,3 +317,17 @@ def test_barcha_oyinlari_tugagan_tur_tayyor_sanaladi():
     assert h2h.finished_events(bootstrap, fixtures) == {11, 12}
     # Uchrashuvlar olinmasa — faqat FPL belgisiga tayaniladi
     assert h2h.finished_events(bootstrap, None) == {11}
+
+def test_gw_team_bosh_bolsa_jim_otkazilmaydi(tmp_path):
+    """Ekspertlar tanlagan, lekin umumiy tarkib belgilanmagan varaq — xabar bilan qaytadi."""
+    openpyxl = pytest.importorskip("openpyxl")
+    path = tmp_path / "gw.xlsx"
+    _workbook(path)
+    book = openpyxl.load_workbook(path)
+    sheet = book["7"]
+    for row in sheet.iter_rows(min_row=2):
+        if row[3].value in (1, 2):
+            row[3].value = None                         # «GW Team» ustunini tozalaymiz
+    book.save(path)
+    rec = h2h.read_workbook(path, ELEMENTS)[0]
+    assert rec["gw"] == 7 and rec["team"] is None and rec["voted"] == 2

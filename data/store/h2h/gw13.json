@@ -1,0 +1,46 @@
+{
+ "gw": 13,
+ "model": {
+  "xi": [
+   350,
+   112,
+   449,
+   362,
+   40,
+   154,
+   68,
+   453,
+   183,
+   411,
+   379
+  ],
+  "bench": [
+   502,
+   173,
+   599,
+   496
+  ],
+  "captain": 411,
+  "vice": 379,
+  "expected": 57.87,
+  "names": {
+   "350": "A.Becker",
+   "496": "Kinsky",
+   "112": "Van Hecke",
+   "449": "Hall",
+   "362": "Jacquet",
+   "502": "Robertson",
+   "173": "Thomas",
+   "68": "Tavernier",
+   "40": "Rogers",
+   "453": "Barnes",
+   "183": "Rudoni",
+   "154": "Palmer",
+   "411": "Haaland",
+   "379": "Isak",
+   "599": "Cherif"
+  },
+  "saved_at": 1796097707.084505,
+  "note": "narx 100.0m"
+ }
+}

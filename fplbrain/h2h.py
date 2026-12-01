@@ -407,11 +407,19 @@ def read_workbook(path, elements: list[dict],
             for cell in (r[team_col + 3:] if r else ()):
                 if isinstance(cell, str) and cell.strip():
                     managers.append(cell.strip())
+        voted = sum(1 for c in cols[:-1] if picks[c])
         if not picks[team_col]:
-            continue                                        # hali to'ldirilmagan varaq
+            # «GW Team» ustuni bo'sh. Ekspertlar tanlagan bo'lsa — bu jimgina
+            # o'tkazib yuborilmaydi: aks holda "import qildim, chiqmadi" bo'ladi.
+            if voted:
+                out.append({"gw": gw, "team": None, "voted": voted,
+                            "experts": [lineup(c) for c in cols[:-1]],
+                            "sheet_scores": [], "sheet_points": {},
+                            "missing": missing, "managers": managers})
+            continue                                        # butunlay bo'sh varaq
         out.append({
             "gw": gw,
-            "team": lineup(team_col),
+            "team": lineup(team_col), "voted": voted,
             "experts": [lineup(c) for c in cols[:-1]],
             "sheet_scores": [int(s) if isinstance(s, (int, float)) else None
                              for s in (scores_row or [])],

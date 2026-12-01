@@ -196,6 +196,11 @@ def import_xlsx(cfg: Config, path: str) -> None:
     positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
     for rec in h2h.read_workbook(path, bootstrap["elements"], points):
         gw, team = rec["gw"], rec["team"]
+        if team is None:
+            print(f"  GW{gw:2d}: «GW Team» USTUNI BO'SH — tarkib yuklanmadi. "
+                  f"{rec['voted']} ta ekspert tanlagan, lekin umumiy tarkib (L ustun: "
+                  "1 = tanlangan, 2 = kapitan) belgilanmagan. To'ldirib, importni qayta bering.")
+            continue
         if gw == _next_event(bootstrap) and len(team.xi) == 11:
             # Kelgusi tur: ekspertlar tarkibini model qanday baholashi ham saqlanadi —
             # deadline'dan keyin model keyingi turga o'tadi va buni qayta hisoblab bo'lmaydi
