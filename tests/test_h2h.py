@@ -331,3 +331,25 @@ def test_gw_team_bosh_bolsa_jim_otkazilmaydi(tmp_path):
     book.save(path)
     rec = h2h.read_workbook(path, ELEMENTS)[0]
     assert rec["gw"] == 7 and rec["team"] is None and rec["voted"] == 2
+
+def test_har_tur_tarkibi_saqlanadi_va_korsatiladi(tmp_path):
+    """Tugagan turning ikkala 11 ligi ochkolari bilan qayta ochiladi (web va bot)."""
+    from fplbrain.config import Config as _Config
+    from tgbot import render
+    from web import h2hview
+    cfg = _Config()
+    cfg.store_dir = tmp_path
+    lineup = _lineup()
+    h2h.save(tmp_path, 7, "experts", lineup)
+    h2h.save(tmp_path, 7, "model", lineup)
+    payload = h2hview.build(_LiveClient(), cfg)
+    row = payload["rows"][0]
+    # Har ikki tomonda 11 o'yinchi, har birining ochkosi bilan
+    for side in ("model", "experts"):
+        assert len(row[side]["players"]) == 11
+        assert all(p["points"] == 2 for p in row[side]["players"])
+        assert sum(p["captain"] for p in row[side]["players"]) == 1
+    assert render.h2h_rounds(payload) == [7]
+    text = render.h2h_round(payload, 7)
+    assert "Haaland ©" in text and "durang" in text and "jami <b>24</b>" in text
+    assert "saqlangan tarkib yo'q" in render.h2h_round(payload, 99)

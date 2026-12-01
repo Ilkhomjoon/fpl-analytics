@@ -653,6 +653,13 @@ ikkalasi ham git da. Ism xatolariga chidamli («De Cupyer», «Grob»); hisob
 kapitan/vitse va avtoalmashtirishni hisobga oladi (GW10 ekspert tarkibi
 jadvaldagi bilan bir xil chiqdi: 75).
 
+**Har tur tarkibi saqlanadi va ko'rinadi.** `data/store/h2h/gwNN.json` da
+ikkala tomonning 11 ligi, kapitani va (deadline oldidan yozilgan) model bahosi
+turadi. Sahifada H2H jadvalidagi tur qatori bosilsa, o'sha turning ikkala
+tarkibi har o'yinchining ochkosi bilan ochiladi; botda H2H ostida «GW…»
+tugmalari (`hg:NN`, `render.h2h_round`). «GW Team» ustuni bo'sh varaq importda
+jim o'tkazilmaydi — aniq xabar chiqadi.
+
 **Ekspertlar jadvali** — `2026-27 GW Team.xlsx` (har varaq bitta tur: 10 ekspertning
 Free Hit tanlovi + umumiy «GW Team», `1` = tanlangan, `2` = kapitan). Bu
 tarkiblar haqiqiy jamoalarga **aloqasi yo'q**; jadvalda faqat 11 lik + kapitan

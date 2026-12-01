@@ -268,3 +268,11 @@ def test_xush_kelibsiz_matni_rasm_izohiga_sigadi():
 def test_menyuda_brend_nomi(bot):
     say(bot, "34191")
     assert "FPLUzbekistan" in bot.tg.sent[-1]["text"]
+
+def test_h2h_tur_tugmasi_tarkibni_ochadi(bot):
+    """H2H dagi «GW…» tugmasi jamoa ID siz ham ishlaydi va H2H ga qaytaradi."""
+    press(bot, "hg:11")
+    text = bot.tg.last_text
+    assert "H2H · GW11" in text and html_ok(text)
+    back = bot.tg.edits[-1]["keyboard"]["inline_keyboard"][0][0]
+    assert back["callback_data"] == "v:h2h"

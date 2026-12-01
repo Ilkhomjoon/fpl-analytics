@@ -382,6 +382,56 @@ def h2h(p: dict) -> str:
     return clip("\n".join(lines))
 
 
+def h2h_rounds(p: dict, limit: int = 12) -> list[int]:
+    """Tarkibi saqlangan turlar — eng yangisi birinchi (tugmalar uchun)."""
+    rounds = [r["gw"] for r in p.get("rows", []) if r.get("model") or r.get("experts")]
+    return sorted(rounds, reverse=True)[:limit]
+
+
+def h2h_round(p: dict, gw: int) -> str:
+    """Bitta turning ikkala tarkibi — har o'yinchining ochkosi (yoki kutilmasi) bilan."""
+    if (bad := error(p, "H2H")):
+        return bad
+    row = next((r for r in p.get("rows", []) if r["gw"] == gw), None)
+    if not row:
+        return f"<b>H2H · GW{gw}</b>\n\nBu tur uchun saqlangan tarkib yo'q."
+    kind = "jonli" if row["live"] else "orqaga qarab"
+    lines = [f"<b>H2H · GW{gw}</b> <i>({kind})</i>"]
+    if row.get("diff") is not None:
+        diff = row["diff"]
+        verdict = "model yutdi" if diff > 0 else ("ekspertlar yutdi" if diff < 0 else "durang")
+        lines.append(f"Model <b>{row['model']['points']}</b> : "
+                     f"<b>{row['experts']['points']}</b> ekspertlar — {verdict}")
+    elif not row["finished"]:
+        lines.append("Tur hali o'ynalmagan — raqamlar kutilayotgan ochko.")
+    for side, title in (("model", "Model"), ("experts", "Ekspertlar")):
+        data = row.get(side)
+        lines += ["", f"<b>{title}</b>"]
+        if not data:
+            lines.append("tarkib kiritilmagan")
+            continue
+        for pos in (1, 2, 3, 4):
+            names = []
+            for x in data["players"]:
+                if x["pos"] != pos:
+                    continue
+                value = x.get("points")
+                if value is None and x.get("ev") is not None:
+                    value = ev0(x["ev"])
+                mark = " ©" if x["captain"] else ""
+                names.append(f"{esc(x['name'])}{mark}" + (f" {value}" if value is not None else ""))
+            if names:
+                lines.append(f"{POS[pos]}: " + ", ".join(names))
+        total = (f"jami <b>{data['points']}</b>" if data.get("points") is not None else "")
+        expected = (f"kutilgan {ev0(data['expected'])}" if data.get("expected") else "")
+        if total or expected:
+            lines.append(" · ".join(x for x in (total, expected) if x))
+    if row.get("model_rank"):
+        lines += ["", f"<i>O'nta ekspertning yakka tarkiblari orasida model "
+                  f"{row['model_rank']}/{row['field']}-o'rinda.</i>"]
+    return clip("\n".join(lines))
+
+
 # ------------------------------------------------------------------ sur'at
 def pace(p: dict) -> str:
     if (bad := error(p, "Sur'at")):

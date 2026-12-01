@@ -40,7 +40,40 @@
    "379": "Isak",
    "599": "Cherif"
   },
-  "saved_at": 1796097707.084505,
+  "saved_at": 1796098105.5090747,
   "note": "narx 100.0m"
+ },
+ "experts": {
+  "xi": [
+   496,
+   112,
+   362,
+   449,
+   40,
+   366,
+   68,
+   154,
+   453,
+   411,
+   379
+  ],
+  "bench": [],
+  "captain": 411,
+  "vice": 0,
+  "expected": 57.6,
+  "names": {
+   "496": "Kinsky",
+   "112": "Van Hecke",
+   "362": "Jacquet",
+   "449": "Hall",
+   "40": "Rogers",
+   "366": "Wirtz",
+   "68": "Tavernier",
+   "154": "Palmer",
+   "453": "Barnes",
+   "411": "Haaland",
+   "379": "Isak"
+  },
+  "note": "GW Team (jadval)"
  }
 }

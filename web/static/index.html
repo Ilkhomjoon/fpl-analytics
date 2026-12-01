@@ -513,6 +513,7 @@
   table.plain td.l small{color:var(--muted); margin-left:6px}
   tr.me td{background:var(--accent-soft) !important; font-weight:650}
   tr.pick-row{cursor:pointer}
+  tr.h2hdetail td{padding:14px; background:var(--surface-2) !important; white-space:normal; text-align:left}
   .duel{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
   .duel .kpis{margin:0 0 14px}
   .movelist .it{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px}
@@ -915,6 +916,12 @@ document.addEventListener("click", (e) => {
     if (act.dataset.act === "draft-go") return loadDraft(true);
     if (act.dataset.act === "go") return setView(act.dataset.to);
     if (act.dataset.act === "duel-close") return void ($("duelBox").innerHTML = "");
+  }
+  const round = e.target.closest("tr[data-h2h]");
+  if (round){
+    const gw = +round.dataset.h2h;
+    h2hOpen = h2hOpen === gw ? null : gw;
+    return renderH2h();
   }
   const rival = e.target.closest("tr[data-rival]");
   if (rival) return loadDuel(rival.dataset.rival);
@@ -1878,12 +1885,16 @@ function h2hLineup(side, title, cls){
           : (p.ev != null ? ` <span class="dim">${ev0(p.ev)}</span>` : "")}`).join(", ");
     return `<div class="ln"><span class="pos p${pos}">${posNames[pos]}</span><div>${row || "—"}</div></div>`;
   }).join("");
-  const head = side.points != null ? `${side.points} ochko`
-             : (side.expected ? `kutilmoqda ${ev0(side.expected)}` : "");
+  // Tugagan tur: haqiqiy ochko, yonida o'sha paytdagi bashorat (saqlangan bo'lsa)
+  const head = side.points != null
+    ? `${side.points} ochko${side.expected ? ` · kutilgan edi ${ev0(side.expected)}` : ""}`
+    : (side.expected ? `kutilmoqda ${ev0(side.expected)}` : "");
   return `<div class="card ${cls || ""}"><div class="card-h" style="padding-bottom:10px"><h2>${title}</h2>
     <span class="grow"></span>${head ? `<span class="chip accent">${head}</span>` : ""}</div>
     <div class="lineup">${lines}</div></div>`;
 }
+
+let h2hOpen = null;          // qaysi turning tarkiblari ochiq
 
 function renderH2h(){
   if (!H2H) return;
@@ -1894,7 +1905,12 @@ function renderH2h(){
   const body = h.rows.slice().reverse().map(r => {
     const m = r.model ? r.model.points : null, e = r.experts ? r.experts.points : null;
     const pending = !r.finished;
-    return `<tr>
+    const open = h2hOpen === r.gw;
+    // Har tur tarkibi saqlanadi: qator bosilsa, ikkala 11 lik ochkolari bilan ochiladi
+    const detail = open ? `<tr class="h2hdetail"><td colspan="8"><div class="vs" style="margin:0">
+        ${h2hLineup(r.model, `Model · GW${r.gw}${r.live ? "" : " (orqaga qarab)"}`)}
+        ${h2hLineup(r.experts, `Ekspertlar · GW${r.gw}`)}</div></td></tr>` : "";
+    return `<tr class="pick-row ${open ? "me" : ""}" data-h2h="${r.gw}" title="Tarkiblarni ko'rish">
       <td class="l"><b>GW${r.gw}</b> <span class="tag ${r.live ? "badge-live" : "badge-bt"}">${
         r.live ? "jonli" : "orqaga qarab"}</span></td>
       <td><b>${m ?? (pending && r.model ? "kutilmoqda " + ev0(r.model.expected) : "—")}</b></td>
@@ -1903,7 +1919,8 @@ function renderH2h(){
       <td class="dim">${r.experts_avg ?? "—"}</td>
       <td>${r.model_rank ? r.model_rank + "/" + r.field : "—"}</td>
       <td class="dim">${r.fpl_average || "—"}</td>
-      <td class="l dim">${r.model ? esc(r.model.captain) : "—"} / ${r.experts ? esc(r.experts.captain) : "—"}</td></tr>`;
+      <td class="l dim">${r.model ? esc(r.model.captain) : "—"} / ${r.experts ? esc(r.experts.captain) : "—"}
+        <span style="float:right">${open ? "▴" : "▾"}</span></td></tr>${detail}`;
   }).join("");
 
   $("v-h2h").innerHTML = `
@@ -1923,7 +1940,8 @@ function renderH2h(){
         ${h2hLineup(up.model, `Model · GW${up.gw}`)}
         ${h2hLineup(up.experts, `Ekspertlar · GW${up.gw}`)}</div>` : ""}
     <div class="card">
-      <div class="card-h" style="padding-bottom:14px"><h2>Turlar bo'yicha</h2></div>
+      <div class="card-h" style="padding-bottom:14px"><h2>Turlar bo'yicha</h2>
+        <span class="sub">turni bosing — o'sha turdagi ikkala tarkib ochiladi</span></div>
       <div class="tablewrap" style="max-height:none"><table class="plain"><thead><tr>
         <th class="l">Tur</th><th>Model</th><th>Ekspertlar</th><th>Farq</th><th>Eksp. o'rtachasi</th>
         <th>Model o'rni</th><th>FPL o'rtachasi</th><th class="l">Kapitanlar (model / eksp.)</th>

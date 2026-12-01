@@ -238,7 +238,17 @@ class BotApp:
         c, cfg = self.client, self.cfg
         keyboard = self.back(key)
         if key == "h2h":
-            text = render.h2h(h2hview.build(c, cfg))
+            payload = h2hview.build(c, cfg)
+            text = render.h2h(payload)
+            # Har tur tarkibi saqlanadi — tugma bilan ochiladi
+            buttons = [{"text": f"GW{gw}", "callback_data": f"hg:{gw}"}
+                       for gw in render.h2h_rounds(payload)]
+            keyboard = self.back(key, [buttons[i:i + 4] for i in range(0, len(buttons), 4)])
+        elif key == "h2hgw":
+            text = render.h2h_round(h2hview.build(c, cfg), arg)
+            keyboard = {"inline_keyboard": [[
+                {"text": "◀ H2H", "callback_data": "v:h2h"},
+                {"text": "◀ Menyu", "callback_data": "m"}]]}
         elif key == "draft":
             text = render.draft(draftview.build(c, cfg, entry_id or 1))
         else:
@@ -290,7 +300,7 @@ class BotApp:
     def start_job(self, chat_id, message_id, key: str, arg: int = 0, fresh: bool = False) -> None:
         """Bo'limni fonda hisoblab, xabarni yangilaydi."""
         user = self.users.get(chat_id)
-        needs = key not in ("h2h", "draft")
+        needs = key not in ("h2h", "draft", "h2hgw")
         if needs and not user.get("entry_id"):
             self.edit(chat_id, message_id, WELCOME, self.back())
             return
@@ -300,7 +310,7 @@ class BotApp:
                 return
             self.busy.add(str(chat_id))
 
-        title = TITLES.get(key, "Yakkama-yakka")
+        title = TITLES.get(key, {"h2hgw": f"H2H · GW{arg}"}.get(key, "Yakkama-yakka"))
         cached = (key, int(user.get("entry_id") or 0), arg) in self.cache and not fresh
         if not cached:
             self.edit(chat_id, message_id, f"⏳ <b>{title}</b> hisoblanmoqda…\n"
@@ -313,7 +323,7 @@ class BotApp:
                 log.exception("%s bo'limi (chat %s)", key, chat_id)
                 text = (f"<b>{title}</b>\n\nHisoblashda xato: "
                         f"<code>{render.esc(type(exc).__name__)}</code>. Birozdan keyin qayta urining.")
-                keyboard = self.back(key if key != "duel" else "")
+                keyboard = self.back(key if key not in ("duel", "h2hgw") else "")
             finally:
                 with self.busy_lock:
                     self.busy.discard(str(chat_id))
@@ -386,6 +396,8 @@ class BotApp:
             self.start_job(chat_id, message_id, "rivals", arg=int(data[3:]))
         elif data.startswith("du:") and data[3:].isdigit():
             self.start_job(chat_id, message_id, "duel", arg=int(data[3:]))
+        elif data.startswith("hg:") and data[3:].isdigit():
+            self.start_job(chat_id, message_id, "h2hgw", arg=int(data[3:]))
 
     def handle(self, update: dict) -> None:
         if "callback_query" in update:
