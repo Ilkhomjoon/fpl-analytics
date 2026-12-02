@@ -476,6 +476,14 @@ Ehtimollar biroz optimistik: model «6+ 35%» deganida haqiqatda ~29%
 o'nlab variant beradi — u «NEW44 ni kimga almashtirsam?» degan savolga
 javob beradi. Kerakligi boshqa: «kimni sotsam?».
 
+**Ikki dizayn — «arena» (sinov) va «classic».** Yuqori paneldagi futbolka
+tugmasi almashtiradi, tanlov brauzerda saqlanadi (`localStorage["fpl-skin"]`,
+standart — arena). Arena faqat `index.html` dagi bitta CSS blok
+(`html[data-skin="arena"]` bilan boshlanadigan qoidalar): to'q ko'k + neon
+yashil, futbolka shaklidagi o'yinchi kartasi, Barlow Condensed sarlavhalar.
+Classic qoidalariga tegilmagan. Yoqmasa: o'sha blok, `skinBtn`, `applySkin`
+va shrift havolasi o'chiriladi — boshqa hech narsa bog'liq emas.
+
 **«Hech narsa qilmaslik» ham tavsiya.** Eng yaxshi variant hit ni oqlamasa,
 sahifa ochiq aytadi.
 

@@ -13,8 +13,15 @@
     if (t !== "light" && t !== "dark")
       t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     document.documentElement.dataset.theme = t;
+    // Dizayn: "arena" — yangi (sinov), "classic" — avvalgisi. Almashtirgich yuqori panelda.
+    var s = null;
+    try { s = localStorage.getItem("fpl-skin"); } catch (e) {}
+    document.documentElement.dataset.skin = s === "classic" ? "classic" : "arena";
   })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap">
 <style>
   /* ------------------------------------------------------------ tokenlar */
   :root{
@@ -608,6 +615,191 @@
             transform:translateY(102%)}
     .toast{bottom:84px}
   }
+
+  /* =====================================================================
+     «ARENA» DIZAYNI — SINOV. Faqat html[data-skin="arena"] bo'lganda ishlaydi.
+     Avvalgi dizayn o'zgarmagan: almashtirgich (yuqori panel) uni qaytaradi.
+     Butunlay olib tashlash: shu blokni va `skinBtn` ni o'chirish kifoya.
+     G'oya: logodagi to'q ko'k + neon yashil, futbolka shaklidagi o'yinchi
+     kartasi (ochko — futbolka raqami), stadion tablosi uslubidagi sarlavhalar.
+     ===================================================================== */
+  html[data-skin="arena"]{
+    --display:"Barlow Condensed","Arial Narrow","Segoe UI",system-ui,sans-serif;
+    --navy:#04111e; --navy-2:#081a2c; --neon:#01e45c;
+    --r:16px; --r-sm:10px;
+  }
+  html[data-skin="arena"][data-theme="dark"]{
+    --bg:#050c16; --surface:#0a1524; --surface-2:#0f1d30; --surface-3:#16273f;
+    --line:#182a43; --line-2:#284262;
+    --ink:#f2f6fb; --ink-2:#c6d1e1; --muted:#7f93b0;
+    --accent:#1fe36a; --accent-2:#5cf093; --on-accent:#03200f;
+    --pitch-a:#0e6b3b; --pitch-b:#0b5d33; --pitch-line:rgba(255,255,255,.26);
+    --shadow-1:0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px rgba(0,0,0,.28);
+  }
+  html[data-skin="arena"][data-theme="light"]{
+    --bg:#edf2f0; --surface:#ffffff; --surface-2:#f3f7f5; --surface-3:#e4ece8;
+    --line:#d9e3de; --line-2:#c2d0c9;
+    --ink:#061322; --ink-2:#2a3a4d; --muted:#5f7186;
+    --pitch-a:#2faf68; --pitch-b:#29a25f; --pitch-line:rgba(255,255,255,.5);
+    --shadow-1:0 1px 2px rgba(6,19,34,.05), 0 8px 22px rgba(6,19,34,.06);
+  }
+  html[data-skin="arena"] body{
+    background:
+      radial-gradient(900px 420px at 12% -8%, color-mix(in srgb,var(--neon) 13%,transparent), transparent 70%),
+      radial-gradient(700px 380px at 105% 0%, color-mix(in srgb,var(--info) 10%,transparent), transparent 70%),
+      var(--bg);
+    background-attachment:fixed;
+  }
+
+  /* --- yon panel: ikkala mavzuda ham to'q — logo shu fonda eng yaxshi ko'rinadi --- */
+  html[data-skin="arena"] .side{
+    background:linear-gradient(180deg,var(--navy-2) 0%,var(--navy) 60%);
+    border-right:1px solid #10233a; padding:20px 12px 14px;
+  }
+  html[data-skin="arena"] .brand{padding:2px 10px 20px; margin-bottom:8px;
+    border-bottom:1px solid rgba(255,255,255,.07)}
+  html[data-skin="arena"] .logo{height:46px; filter:drop-shadow(0 4px 14px rgba(1,228,92,.35))}
+  html[data-skin="arena"] .brand b{font-family:var(--display); font-size:23px; font-weight:800;
+    color:#fff; letter-spacing:.02em; text-transform:uppercase; line-height:1}
+  html[data-skin="arena"] .brand b span{color:var(--neon)}
+  html[data-skin="arena"] .brand small{color:#7f93ad; font-size:11px; letter-spacing:.04em}
+  html[data-skin="arena"] .side .nav{color:#9db0c9; font-weight:600; padding:10px 12px; border-radius:10px}
+  html[data-skin="arena"] .side .nav:hover{background:rgba(255,255,255,.06); color:#fff}
+  html[data-skin="arena"] .side .nav.on{
+    background:linear-gradient(90deg,rgba(1,228,92,.20),rgba(1,228,92,0) 85%);
+    color:#3df58a; box-shadow:inset 3px 0 0 var(--neon);
+  }
+  html[data-skin="arena"] .sidefoot{color:#6f84a0}
+
+  /* --- yuqori panel va sarlavhalar: tablo uslubi --- */
+  html[data-skin="arena"] .top{min-height:68px; border-bottom:1px solid var(--line)}
+  html[data-skin="arena"] .top h1{font-family:var(--display); font-size:30px; font-weight:800;
+    text-transform:uppercase; letter-spacing:.03em; line-height:1}
+  html[data-skin="arena"] .top .sub{font-size:12px; letter-spacing:.02em; margin-top:3px}
+  html[data-skin="arena"] .chip{font-weight:700; letter-spacing:.02em}
+  html[data-skin="arena"] .chip.accent{background:var(--accent); color:var(--on-accent)}
+  html[data-skin="arena"] .card-h h2{font-family:var(--display); font-size:19px; font-weight:700;
+    text-transform:uppercase; letter-spacing:.05em; display:flex; align-items:center; gap:9px}
+  html[data-skin="arena"] .card-h h2::before{content:""; width:4px; height:17px; border-radius:2px;
+    background:var(--accent); flex:none}
+  html[data-skin="arena"] .card{border-radius:var(--r)}
+
+  /* --- tugmalar --- */
+  html[data-skin="arena"] .btn{border-radius:10px; font-weight:700}
+  html[data-skin="arena"] .btn.primary{font-family:var(--display); font-size:16px; letter-spacing:.06em;
+    text-transform:uppercase; padding:8px 18px; background:var(--neon); color:#03200f;
+    box-shadow:0 6px 20px rgba(1,228,92,.28)}
+  html[data-skin="arena"] .btn.primary:hover{background:#3df58a}
+  html[data-skin="arena"] .iconbtn{border-radius:11px}
+  html[data-skin="arena"] .seg{border-radius:11px}
+  html[data-skin="arena"] .seg button{font-family:var(--display); font-size:15px; letter-spacing:.05em;
+    text-transform:uppercase; padding:4px 13px}
+  html[data-skin="arena"] .seg button.on{background:var(--accent); color:var(--on-accent); box-shadow:none}
+  html[data-skin="arena"] .avatar{background:linear-gradient(135deg,var(--neon),#00a884); color:#03200f}
+
+  /* --- raqamli kartalar --- */
+  html[data-skin="arena"] .kpi{position:relative; overflow:hidden; border-radius:var(--r); padding:15px 17px 14px}
+  html[data-skin="arena"] .kpi::before{content:""; position:absolute; left:0; top:0; right:0; height:3px;
+    background:linear-gradient(90deg,var(--accent),transparent 70%); opacity:.55}
+  html[data-skin="arena"] .kpi .l{font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.09em}
+  html[data-skin="arena"] .kpi .v{font-family:var(--display); font-size:34px; font-weight:800;
+    letter-spacing:.01em; line-height:1.05; margin-top:6px}
+  html[data-skin="arena"] .kpi .v small{font-family:var(--display); font-size:18px; font-weight:700}
+  html[data-skin="arena"] .kpi.hero{
+    background:linear-gradient(135deg,#01e45c 0%,#00c456 45%,#00997a 100%);
+    border-color:transparent; box-shadow:0 14px 34px rgba(1,228,92,.26);
+  }
+  html[data-skin="arena"] .kpi.hero::before{display:none}
+  html[data-skin="arena"] .kpi.hero::after{content:""; position:absolute; right:-38px; top:-38px;
+    width:150px; height:150px; border-radius:50%; border:22px solid rgba(255,255,255,.13)}
+  html[data-skin="arena"] .kpi.hero .v{color:#03200f; font-size:40px; white-space:nowrap}
+  html[data-skin="arena"] .kpi.hero .l{color:rgba(3,32,15,.72)}
+  html[data-skin="arena"] .kpi.hero .s{color:rgba(3,32,15,.78); font-weight:600}
+  html[data-skin="arena"] .kpis.flat .kpi{background:var(--surface-2)}
+  html[data-skin="arena"] .hero-n{font-family:var(--display); font-size:68px; font-weight:800; letter-spacing:.01em}
+  html[data-skin="arena"] .gain b{font-family:var(--display); font-size:30px; font-weight:800; letter-spacing:.01em}
+
+  /* --- jadvallar --- */
+  html[data-skin="arena"] th{font-family:var(--display); font-size:13.5px; font-weight:700; letter-spacing:.07em}
+  html[data-skin="arena"] .pos{border-radius:999px; min-width:42px; font-family:var(--display);
+    font-size:13px; letter-spacing:.05em; background:color-mix(in srgb,var(--pc) 18%,transparent)}
+  html[data-skin="arena"] .lr.head{font-family:var(--display); font-size:13px; letter-spacing:.07em}
+  html[data-skin="arena"] .lr .evc{font-family:var(--display); font-size:21px; font-weight:800}
+  html[data-skin="arena"] tr.me td{box-shadow:inset 3px 0 0 var(--accent)}
+  html[data-skin="arena"] tr.me td ~ td{box-shadow:none}
+  html[data-skin="arena"] .banner{border-left:3px solid currentColor; border-radius:var(--r-sm)}
+
+  /* --- maydon: stadion --- */
+  html[data-skin="arena"] .pitch{
+    padding:26px 10px 30px; gap:18px; border-radius:18px;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.10), transparent 55%),
+      radial-gradient(140% 120% at 50% 120%, rgba(0,0,0,.34), transparent 60%),
+      repeating-linear-gradient(180deg,var(--pitch-a) 0 12.5%,var(--pitch-b) 12.5% 25%);
+    box-shadow:inset 0 0 0 2px var(--pitch-line), inset 0 0 0 10px rgba(0,0,0,.10), 0 18px 40px rgba(0,0,0,.22);
+  }
+  html[data-skin="arena"] .pitch::before{top:10px; height:78px; border-top:0;
+    box-shadow:0 0 0 0 transparent}
+  /* Futbolka: ochko — uning raqami. Rang — pozitsiya. */
+  html[data-skin="arena"] .pc{filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+  html[data-skin="arena"] .pc:hover{transform:translateY(-4px) scale(1.03)}
+  html[data-skin="arena"] .pc .ev{
+    width:64px; min-width:64px; height:58px; padding:9px 0 0; border:0; border-radius:0; box-shadow:none;
+    clip-path:polygon(0 24%,24% 0,39% 0,50% 13%,61% 0,76% 0,100% 24%,86% 43%,78% 35%,78% 100%,22% 100%,22% 35%,14% 43%);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.26) 0,rgba(255,255,255,0) 38%),
+      linear-gradient(180deg,var(--pc),color-mix(in srgb,var(--pc) 62%,#000));
+    color:#fff; font-family:var(--display); font-size:27px; font-weight:800; letter-spacing:0;
+    text-shadow:0 2px 0 rgba(0,0,0,.28);
+  }
+  html[data-skin="arena"] .pc .nm{margin-top:3px; background:var(--navy); color:#fff;
+    font-family:var(--display); font-size:15px; font-weight:700; letter-spacing:.04em;
+    text-transform:uppercase; padding:3px 7px 2px; border-radius:7px 7px 0 0}
+  html[data-skin="arena"] .pc .fx{font-size:10.5px; font-weight:700; border-radius:0 0 7px 7px; padding:2px 6px 3px}
+  html[data-skin="arena"] .pc .bdg{z-index:2; top:-3px; right:calc(50% - 42px); min-width:20px; height:20px;
+    background:var(--neon); color:#03200f; border-color:var(--navy); font-family:var(--display); font-size:13px}
+  html[data-skin="arena"] .pc .bdg.warn{left:calc(50% - 42px); right:auto; background:#f5b301; color:#201600}
+  html[data-skin="arena"] .pc .bdg.bad{left:calc(50% - 42px); right:auto; background:#ef4444; color:#fff}
+  /* Zaxira — skameyka */
+  html[data-skin="arena"] .bench{margin-top:14px; padding:26px 10px 14px; border:0; border-radius:16px;
+    background:linear-gradient(180deg,var(--navy-2),var(--navy)); box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  html[data-skin="arena"] .bench .lbl{font-family:var(--display); font-size:14px; letter-spacing:.14em;
+    color:#8ea3bf; top:8px; left:16px}
+  html[data-skin="arena"] .bench .pc .ev{box-shadow:none; border:0; opacity:.92}
+
+  /* --- qolgan bo'laklar --- */
+  html[data-skin="arena"] .pick .tagline{letter-spacing:.1em}
+  html[data-skin="arena"] .pick h3{font-family:var(--display); font-size:34px; font-weight:800;
+    text-transform:uppercase; letter-spacing:.02em; line-height:1.05}
+  html[data-skin="arena"] .pick .nums b{font-family:var(--display); font-size:27px; font-weight:800}
+  html[data-skin="arena"] .dr-h{background:linear-gradient(135deg,var(--navy-2),var(--navy)); border-bottom:0}
+  html[data-skin="arena"] .dr-h h3{font-family:var(--display); font-size:28px; font-weight:800;
+    text-transform:uppercase; letter-spacing:.03em; color:#fff}
+  html[data-skin="arena"] .dr-h .sub{color:#9db0c9}
+  html[data-skin="arena"] .dr-h .iconbtn{background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.14); color:#fff}
+  html[data-skin="arena"] .q4 b{font-family:var(--display); font-size:24px; font-weight:800}
+  html[data-skin="arena"] .dr-b h4, html[data-skin="arena"] .subhead{font-family:var(--display);
+    font-size:13.5px; letter-spacing:.1em}
+  html[data-skin="arena"] dialog{border-radius:20px; border-top:4px solid var(--neon)}
+  html[data-skin="arena"] .dlg h2{font-family:var(--display); font-size:28px; font-weight:800;
+    text-transform:uppercase; letter-spacing:.03em}
+  html[data-skin="arena"] .evbars .best i{background:var(--neon)}
+  html[data-skin="arena"] .chipcard h3{font-family:var(--display); font-size:23px; font-weight:800;
+    text-transform:uppercase; letter-spacing:.03em}
+  html[data-skin="arena"] .toast{background:var(--navy); color:#fff; border:1px solid rgba(1,228,92,.45)}
+  @media (max-width:900px){
+    html[data-skin="arena"] .top h1{font-size:24px}
+    html[data-skin="arena"] .bottomnav{background:var(--navy); border-top:1px solid #10233a}
+    html[data-skin="arena"] .bottomnav .nav{color:#9db0c9}
+    html[data-skin="arena"] .bottomnav .nav.on{background:rgba(1,228,92,.16); color:#3df58a}
+    html[data-skin="arena"] .pc .ev{width:50px; min-width:50px; height:46px; font-size:21px; padding-top:7px}
+    html[data-skin="arena"] .pc .nm{font-size:12.5px; padding:2px 3px}
+    html[data-skin="arena"] .pc .bdg{right:calc(50% - 32px)}
+    html[data-skin="arena"] .pc .bdg.warn, html[data-skin="arena"] .pc .bdg.bad{left:calc(50% - 32px)}
+    html[data-skin="arena"] .kpi .v{font-size:30px}
+    html[data-skin="arena"] .kpi.hero .v{font-size:36px}
+    html[data-skin="arena"] .hero-n{font-size:52px}
+  }
 </style>
 </head>
 <body>
@@ -636,6 +828,7 @@
       <span class="chip accent hide-m" id="gwChip" hidden></span>
       <span class="chip hide-m" id="deadline" hidden></span>
       <button class="iconbtn" id="refresh" title="Yangilash" aria-label="Yangilash"></button>
+      <button class="iconbtn" id="skinBtn" aria-label="Dizaynni almashtirish"></button>
       <button class="iconbtn" id="themeBtn" title="Mavzu" aria-label="Tun/kun mavzusi"></button>
       <div class="acct" id="acct"></div>
     </header>
@@ -764,6 +957,7 @@ const ICON = {
   chips: I('<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>'),
   rivals: I('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   h2h: I('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),
+  shirt: I('<path d="M8 3l4 2 4-2 5 4-3 4-2-1.2V21H8V9.8L6 11 3 7l5-4z"/>'),
   rank: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
   refresh: I('<path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'),
   sun: I('<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>'),
@@ -838,6 +1032,24 @@ $("themeBtn").onclick = () => {
   const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   store.set("fpl-theme", t);
   applyTheme(t);
+};
+
+// =================================================================== dizayn
+// Sinov: "arena" (yangi) va "classic" (avvalgi) orasida almashtirgich.
+// Tanlov shu brauzerda saqlanadi; hisob-kitobga ta'siri yo'q — faqat ko'rinish.
+function applySkin(s){
+  document.documentElement.dataset.skin = s;
+  $("skinBtn").innerHTML = ICON.shirt;
+  $("skinBtn").title = s === "arena"
+    ? "Yangi dizayn (sinov) — avvalgisiga qaytish uchun bosing"
+    : "Avvalgi dizayn — yangisini ko'rish uchun bosing";
+  $("skinBtn").style.color = s === "arena" ? "var(--accent)" : "";
+}
+$("skinBtn").onclick = () => {
+  const s = document.documentElement.dataset.skin === "arena" ? "classic" : "arena";
+  store.set("fpl-skin", s);
+  applySkin(s);
+  toast(s === "arena" ? "Yangi dizayn (sinov)" : "Avvalgi dizayn");
 };
 
 // ================================================================= bo'limlar
@@ -2324,6 +2536,7 @@ async function doLogout(){
 // ==================================================================== start
 buildNav();
 applyTheme(document.documentElement.dataset.theme);
+applySkin(document.documentElement.dataset.skin);
 window.addEventListener("hashchange", () => setView(location.hash.slice(1), false));
 
 (async function start(){
