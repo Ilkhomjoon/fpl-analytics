@@ -624,3 +624,27 @@ def test_oxirgi_kirish_jurnaldagi_songgi_harakatdan_olinadi():
               {"t": 460, "chat": "1", "kind": "view", "key": "chips", "entry": 5}]
     assert user_detail(events, users, 1)["last_seen"] == 460
     assert user_rows(events, users)[0]["last_seen"] == 460
+
+
+def test_eksport_excel_varaqlari(tmp_path):
+    """`tools/bot_export.py`: foydalanuvchilar, jamoalar, bo'limlar, harakatlar va fikrlar."""
+    pytest.importorskip("openpyxl")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import bot_export
+    users = {"1": {"entry_id": 5, "team": "A", "username": "ali", "first_seen": 100, "last_seen": 100,
+                   "entries": [{"id": 7, "team": "B", "t": 100}, {"id": 5, "team": "A", "t": 200}]},
+             "2": {"name": "Vali", "first_seen": 300}}
+    events = [{"t": 150, "chat": "1", "kind": "view", "key": "squad", "entry": 7, "ms": 2500},
+              {"t": 250, "chat": "1", "kind": "view", "key": "squad", "entry": 5, "mode": "matn"},
+              {"t": 260, "chat": "1", "kind": "feedback", "text": "yaxshi"},
+              {"t": 300, "chat": "2", "kind": "start"}]
+    book = bot_export.build(users, events)
+    assert book.sheetnames == ["Foydalanuvchilar", "Jamoalar", "Bo'limlar", "Harakatlar", "Fikrlar"]
+    assert book["Foydalanuvchilar"]["A1"].value == "Chat ID"        # sarlavha birinchi qatorda
+    assert book["Foydalanuvchilar"].max_row == 3
+    people = {row[2]: row for row in book["Foydalanuvchilar"].iter_rows(min_row=2, values_only=True)}
+    assert people["@ali"][6] == 2 and people["@ali"][7] == 2 and people["@ali"][10] == 1
+    assert book["Jamoalar"].max_row == 3 and book["Harakatlar"].max_row == 5
+    assert [c.value for c in book["Bo'limlar"][2]] == ["@ali", 2, 2]
+    assert book["Fikrlar"]["E2"].value == "yaxshi"
+    book.save(tmp_path / "x.xlsx")

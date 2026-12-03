@@ -599,7 +599,8 @@ Tartib bo'yicha, eng foydalisidan:
   (`users.json` da `entries`, oxirgi 30 ta), bo'limlar, so'nggi harakatlar.
   Avtomatik xabarlar (yangi foydalanuvchi, bo'limdagi xato, `/fikr`) —
   `bot_notify_chats` ga; u bo'sh bo'lsa hamma adminga.
-  Oddiy xabar matni yozilmaydi (faqat `/fikr` matni). **Hozir hamma narsa bepul** — to'lov/obuna darajalari yo'q;
+  Oddiy xabar matni yozilmaydi (faqat `/fikr` matni).
+  Excel'ga chiqarish: `python tools/bot_export.py` (5 varaq, fayl `data/bot/` da). **Hozir hamma narsa bepul** — to'lov/obuna darajalari yo'q;
   yagona cheklov `bot_allowed_chats`.
 * **Brend — FPLUzbekistan** (ilgari «FPL Brain» deb nomlangan edi). Asl logolar
   `assets/brand/` da; `python tools/brand.py` ulardan sahifa belgisi
