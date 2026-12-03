@@ -496,7 +496,7 @@ class BotApp:
                 self.send(chat_id, *self.users_view())
         elif command == "/stats":
             if str(chat_id) in self.admins:
-                self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data)),
+                self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data), self.cfg.timezone),
                           {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
                                                  "callback_data": "ul"},
                                                 {"text": "🔄 Yangilash", "callback_data": "st"}]]})
@@ -609,7 +609,7 @@ class BotApp:
                 self.edit(chat_id, message_id, *self.users_view())
             elif data == "st":
                 self.edit(chat_id, message_id,
-                          render.stats(summary(self.journal.read(), self.users.data)),
+                          render.stats(summary(self.journal.read(), self.users.data), self.cfg.timezone),
                           {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
                                                  "callback_data": "ul"},
                                                 {"text": "🔄 Yangilash", "callback_data": "st"}]]})

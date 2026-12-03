@@ -692,3 +692,23 @@ def test_guruhdagi_ozgarish_va_notanish_chat_etiborsiz(bot):
     assert bot.users.get(-100) == {}
     member(bot, "kicked", chat=777)                # botga hech yozmagan odam — adminga xabar yo'q
     assert not [m for m in bot.tg.sent if m["chat_id"] == "900"]
+
+
+def test_oxirgi_foydalanish_faqat_bolim_ochishdan():
+    """Admin buyruqlari (/stats, /users) va boshqa harakatlar «oxirgi foydalanish»ni siljitmaydi."""
+    from tgbot.stats import summary, user_detail, user_rows
+    users = {"1": {"entry_id": 5, "team": "A", "username": "ali", "first_seen": 100, "last_seen": 900},
+             "2": {"name": "Vali", "first_seen": 300, "last_seen": 950}}
+    events = [{"t": 100, "chat": "1", "kind": "start"},
+              {"t": 460, "chat": "1", "kind": "view", "key": "chips", "entry": 5},
+              {"t": 800, "chat": "1", "kind": "feedback", "text": "x"}]
+    rows = user_rows(events, users)
+    assert rows[0]["chat"] == "1" and rows[0]["last_used"] == 460
+    assert rows[1]["last_used"] is None
+    detail = user_detail(events, users, 1)
+    assert detail["last_used"] == 460 and detail["last_key"] == "chips"
+    s = summary(events, users, now=1000)
+    assert s["last_use"]["t"] == 460 and s["last_use"]["key"] == "chips"
+    assert "Oxirgi foydalanish" in render.stats(s) and "Chiplar" in render.stats(s)
+    assert "hali bo'lim ochmagan" in render.user_card(user_detail(events, users, 2))
+    assert summary([], users)["last_use"] is None

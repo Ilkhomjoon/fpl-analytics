@@ -84,8 +84,13 @@ def summary(events: list[dict], users: dict[str, dict], now: float | None = None
         name = u.get("username") and f"@{u['username']}" or u.get("name") or chat
         return f"{name} ({u['team']})" if u.get("team") else str(name)
 
+    last = max(views, key=lambda e: e.get("t", 0), default=None)
+
     return {
         "users": len(users),
+        # Botdan oxirgi foydalanish — faqat bo'lim ochish (admin buyruqlari hisobga kirmaydi)
+        "last_use": {"t": last.get("t"), "who": who(last["chat"]), "key": last.get("key", "?")}
+                    if last else None,
         "with_entry": sum(1 for u in users.values() if u.get("entry_id")),
         "new_today": fresh(now - DAY), "new_week": fresh(now - 7 * DAY),
         "active_today": active(now - DAY), "active_week": active(now - 7 * DAY),
@@ -140,8 +145,11 @@ def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
     """Har foydalanuvchi bir qator — `/users` ro'yxati uchun; eng so'nggi faol birinchi."""
     views = Counter(e["chat"] for e in events if e.get("kind") == "view")
     latest: dict[str, int] = {}
+    used: dict[str, int] = {}                      # oxirgi BO'LIM ochish — /stats, /users kirmaydi
     for e in events:
         latest[e["chat"]] = max(latest.get(e["chat"], 0), e.get("t", 0))
+        if e.get("kind") == "view":
+            used[e["chat"]] = max(used.get(e["chat"], 0), e.get("t", 0))
     rows = []
     for chat, u in users.items():
         rows.append({
@@ -151,8 +159,9 @@ def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
             "views": views.get(chat, 0), "blocked": bool(u.get("blocked")),
             "first_seen": u.get("first_seen"),
             "last_seen": max(u.get("last_seen") or 0, latest.get(chat, 0)) or None,
+            "last_used": used.get(chat) or None,
         })
-    return sorted(rows, key=lambda r: -(r["last_seen"] or 0))
+    return sorted(rows, key=lambda r: (-(r["last_used"] or 0), -(r["last_seen"] or 0)))
 
 
 def user_detail(events: list[dict], users: dict[str, dict], chat) -> dict | None:
@@ -175,6 +184,9 @@ def user_detail(events: list[dict], users: dict[str, dict], chat) -> dict | None
         "first_seen": u.get("first_seen"),
         # users.json da vaqt 10 daqiqada bir yoziladi — jurnaldagi so'nggi harakat aniqroq
         "last_seen": max([u.get("last_seen") or 0] + [e.get("t", 0) for e in mine]) or None,
+        # Botdan oxirgi foydalanish: so'nggi ochilgan bo'lim (admin buyruqlari emas)
+        "last_used": views[-1].get("t") if views else None,
+        "last_key": views[-1].get("key") if views else None,
         "entries": entries,
         "days": len({int(e.get("t", 0)) // DAY for e in mine if e.get("kind") != "denied"}),
         "views": len(views),

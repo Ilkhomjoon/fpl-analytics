@@ -83,13 +83,13 @@ def build(users: dict[str, dict], events: list[dict], tz: str = "Asia/Tashkent")
     sheet("Foydalanuvchilar",
           ["Chat ID", "Ism", "Username", "Jamoa", "Jamoa ID", "Menejer", "Ulagan ID lar",
            "Ochishlar", "Faol kunlar", "Xatolar", "Fikrlar", "Liga", "Maqsad",
-           "Birinchi kirgan", "Oxirgi harakat", "To'xtatgan"],
+           "Birinchi kirgan", "Oxirgi bo'lim ochgan", "To'xtatgan"],
           [[int(r["chat"]) if r["chat"].lstrip("-").isdigit() else r["chat"], r["name"],
             f"@{r['username']}" if r["username"] else "", r["team"], r["entry_id"],
             users[r["chat"]].get("manager", ""), r["entries"], r["views"], len(days[r["chat"]]),
             errors[r["chat"]], feedback[r["chat"]], users[r["chat"]].get("league") or None,
             users[r["chat"]].get("goal") or None, local(r["first_seen"], zone),
-            local(r["last_seen"], zone),
+            local(r.get("last_used"), zone),
             local(users[r["chat"]].get("blocked_at"), zone) if r.get("blocked") else None]
            for r in user_rows(events, users)])
 

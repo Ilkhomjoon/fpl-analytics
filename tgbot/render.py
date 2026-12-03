@@ -584,7 +584,7 @@ SECTION_NAMES = {"squad": "Jamoam", "rank": "O'rnim", "captain": "Kapitan",
                  "h2hgw": "H2H tur tarkibi", "pace": "Maqsad"}
 
 
-def stats(s: dict) -> str:
+def stats(s: dict, tz: str = "Asia/Tashkent") -> str:
     """`/stats` — adminlar uchun: nechta foydalanuvchi, kim faol, qaysi bo'lim ishlatiladi."""
     lines = [
         "<b>Bot statistikasi</b>",
@@ -595,6 +595,10 @@ def stats(s: dict) -> str:
         f"Bo'lim ochishlar: <b>{s['views']}</b> (bugun {s['views_today']})",
         f"Ko'rilgan jamoalar: {s['entries_seen']}",
     ]
+    if s.get("last_use"):
+        u = s["last_use"]
+        lines.insert(1, f"Oxirgi foydalanish: <b>{when(u['t'], tz)}</b> — {esc(u['who'])} · "
+                        f"{esc(SECTION_NAMES.get(u['key'], u['key']))}")
     if s.get("denied"):
         lines.append(f"Yopiq sinovda rad etilgan: {s['denied']} kishi")
     if s.get("blocked") or s.get("blocked_week"):
@@ -658,12 +662,12 @@ def when(ts, tz: str = "Asia/Tashkent") -> str:
 def users_list(rows: list[dict], tz: str = "Asia/Tashkent") -> str:
     """`/users` — hamma foydalanuvchi: kim, jamoasi, nechta ID, nechta ochish, oxirgi kirish."""
     lines = [f"<b>Foydalanuvchilar — {len(rows)}</b>",
-             "<i>ism · jamoa (ID) · jamoalar soni · ochishlar · oxirgi kirish</i>", ""]
+             "<i>ism · jamoa (ID) · jamoalar soni · ochishlar · oxirgi bo'lim ochgan vaqti</i>", ""]
     for r in rows[:40]:
         who = f"@{r['username']}" if r["username"] else (r["name"] or r["chat"])
         team = f"{esc(r['team'])} ({r['entry_id']})" if r.get("entry_id") else "jamoa ulanmagan"
         lines.append(f"• {'🚫 ' if r.get('blocked') else ''}<b>{esc(who)}</b> — {team} · "
-                     f"{r['entries']} ID · {r['views']} · {when(r['last_seen'], tz)}")
+                     f"{r['entries']} ID · {r['views']} · {when(r.get('last_used'), tz)}")
     if len(rows) > 40:
         lines.append(f"… yana {len(rows) - 40} ta")
     if any(r.get("blocked") for r in rows):
@@ -686,8 +690,10 @@ def user_card(d: dict | None, tz: str = "Asia/Tashkent") -> str:
         f"<b>{esc(who or d['chat'])}</b>",
         f"Chat ID: <code>{d['chat']}</code>"
         + (f"\n🚫 <b>Botni to'xtatgan</b> — {when(d.get('blocked_at'), tz)}" if d.get("blocked") else ""),
-        f"Kirdi: {when(d['first_seen'], tz)} · oxirgi: {when(d['last_seen'], tz)}"
-        f" · faol kunlar: {d['days']}",
+        f"Kirdi: {when(d['first_seen'], tz)} · faol kunlar: {d['days']}",
+        "Oxirgi foydalanish: " + (
+            f"<b>{when(d['last_used'], tz)}</b> — {esc(SECTION_NAMES.get(d.get('last_key'), d.get('last_key')))}"
+            if d.get("last_used") else "hali bo'lim ochmagan"),
         f"Hozirgi jamoa: <b>{esc(d['team'] or '—')}</b>"
         + (f" (ID {d['entry_id']})" if d.get("entry_id") else "")
         + (f" · {esc(d['manager'])}" if d.get("manager") else ""),
