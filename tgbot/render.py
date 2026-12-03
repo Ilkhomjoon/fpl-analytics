@@ -256,6 +256,14 @@ def rivals(p: dict) -> str:
     return clip("\n".join(lines))
 
 
+def rivals_caption(p: dict) -> str:
+    """Rasm (karta) ostidagi qisqa izoh — tafsilot rasmning o'zida."""
+    if not p or p.get("error"):
+        return ""
+    return (f"<b>Raqiblar · {esc(p['league']['name'])}</b>\n"
+            "<i>Raqibni tanlang — u bilan yakkama-yakka tahlil.</i>")
+
+
 def duel_candidates(p: dict, limit: int = 8, include_me: bool = False) -> list[dict]:
     """Yakkama-yakka uchun ko'rsatiladigan raqiblar: yetakchilar va o'rningiz atrofidagilar."""
     rows = p.get("managers", [])

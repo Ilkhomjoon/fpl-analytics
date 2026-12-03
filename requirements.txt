@@ -13,3 +13,6 @@ pulp>=2.8,<3
 # playwright>=1.40
 # Ekspertlar jadvalini (xlsx) o'qish uchun - tools/h2h.py import
 openpyxl>=3.1
+# Botdagi rasm-kartalar (tgbot/cards.py) va tools/brand.py. Yo'q bo'lsa bot
+# matn ko'rinishiga qaytadi.
+Pillow>=10

@@ -568,6 +568,18 @@ Tartib bo'yicha, eng foydalisidan:
   dagi o'sha funksiyani chaqiradi; `tgbot/render.py` faqat payload → matn.
   Yangi bo'lim qo'shish: view + `render` funksiyasi + `SECTIONS` ga bir qator.
 * **9 bo'lim + yakkama-yakka**; «Raqiblar»da liga va raqib tugma bilan tanlanadi.
+* **Rasm-kartalar (`tgbot/cards.py`, Pillow, brauzersiz).** Jadval ko'rinishidagi
+  bo'limlar matn o'rniga rasm bo'lib ketadi — hozircha faqat **«Raqiblar»**
+  (sinov; keyingi nomzodlar: «Jamoam» maydoni, H2H tur tarkibi). Maslahat
+  bo'limlari (transfer, kapitan, o'rnim) ataylab matnda: rasmda mayda va
+  nusxalab bo'lmaydi. Rasm ostida «Matn ko'rinishi» tugmasi (`tx:kalit`).
+  Bilish kerak: Telegram matnli xabarni rasmga aylantira olmaydi, shuning uchun
+  rasm yangi xabar bo'lib ketadi va eskisi o'chiriladi; rasm ostidagi tugma
+  bosilsa, rasm o'chirilib javob yangi xabarda keladi (`on_callback`). Rasm
+  ketmasa yoki chizilmasa — o'sha bo'lim matnda. Yangi karta: `cards.py` da
+  funksiya + `build` da `self._card(...)`. Shriftlar `tgbot/assets/fonts/`
+  (OFL): Barlow Condensed — sarlavha/raqam, Roboto Condensed — ismlar (kirill
+  bor; Barlow da yo'q). Emoji olib tashlanadi (`cards.clean`).
 * Hisoblash fonda (`WORKERS = 2`), bir foydalanuvchi — bir vaqtda bitta so'rov,
   natija 10 daqiqa keshda, `World` bir jamoa uchun bo'limlar orasida umumiy.
 * Yopiq sinov: `config.yaml` da `bot_allowed_chats: [chat_id, …]`; bo'sh — ochiq.

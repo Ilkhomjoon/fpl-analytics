@@ -142,8 +142,10 @@ class Telegram:
             # Ikkita 400 zararsiz va e'tibor talab qilmaydi:
             #   "message is not modified" — bir xil matnni qayta yozish
             #   "query is too old"        — eskirgan tugma bosishi
+            #   "message to delete…"      — xabar allaqachon o'chirilgan yoki 48 soatdan eski
             harmless = ("message is not modified", "query is too old",
-                        "query ID is invalid")
+                        "query ID is invalid", "message to delete not found",
+                        "message can't be deleted")
             if not any(h in resp.text for h in harmless):
                 log.warning("%s rad etildi %s: %s", method, resp.status_code,
                             resp.text[:200])
@@ -154,7 +156,7 @@ class Telegram:
 
     def send_photo(self, chat_id, photo, caption: str = "",
                    keyboard: dict | None = None) -> dict | None:
-        """Rasm yuboradi. `photo` — fayl yo'li yoki Telegram bergan `file_id`.
+        """Rasm yuboradi. `photo` — fayl yo'li, PNG baytlari yoki Telegram bergan `file_id`.
 
         Birinchi marta fayl yuklanadi; javobdagi `file_id` ni saqlab, keyingi
         safar o'shani bersangiz, rasm qayta yuklanmaydi (tezroq va trafik tejaydi).
@@ -170,9 +172,11 @@ class Telegram:
             data["reply_markup"] = json.dumps(keyboard)
         url = f"https://api.telegram.org/bot{self.token}/sendPhoto"
         try:
-            path = Path(str(photo))
-            if path.is_file():
-                with path.open("rb") as handle:
+            if isinstance(photo, (bytes, bytearray)):      # xotirada chizilgan rasm
+                resp = requests.post(url, data=data, timeout=40,
+                                     files={"photo": ("card.png", bytes(photo), "image/png")})
+            elif Path(str(photo)).is_file():
+                with Path(str(photo)).open("rb") as handle:
                     resp = requests.post(url, data=data, files={"photo": handle}, timeout=40)
             else:
                 resp = requests.post(url, data=dict(data, photo=str(photo)), timeout=25)

@@ -269,6 +269,86 @@ def test_menyuda_brend_nomi(bot):
     say(bot, "34191")
     assert "FPLUzbekistan" in bot.tg.sent[-1]["text"]
 
+
+# ------------------------------------------------------------ rasmli bo'lim
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+class CardTelegram(PhotoTelegram):
+    """Rasm yuboradi va o'chirilgan xabarlarni eslab qoladi."""
+
+    def __init__(self, fail: bool = False) -> None:
+        super().__init__(fail)
+        self.deleted: list[int] = []
+
+    def call(self, method, payload, timeout=25):
+        if method == "deleteMessage":
+            self.deleted.append(payload["message_id"])
+            return True
+        return super().call(method, payload, timeout)
+
+    def send_photo(self, chat_id, photo, caption="", keyboard=None):
+        self.photos.append({"chat_id": chat_id, "photo": photo, "caption": caption,
+                            "keyboard": keyboard})
+        return None if self.fail else {"photo": [{"file_id": "KARTA"}]}
+
+
+def _buttons(keyboard) -> set[str]:
+    return {b["callback_data"] for row in keyboard["inline_keyboard"] for b in row}
+
+
+def test_raqiblar_rasm_bolib_ketadi_va_file_id_qayta_ishlatiladi(tmp_path):
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    press(bot, "lg:77")
+    card = bot.tg.photos[-1]
+    assert isinstance(card["photo"], bytes) and card["photo"].startswith(PNG)
+    assert "Raqiblar" in card["caption"] and html_ok(card["caption"]) and len(card["caption"]) <= 1024
+    assert {"tx:rivals", "m"} <= _buttons(card["keyboard"])
+    assert any(d.startswith("du:") for d in _buttons(card["keyboard"]))
+    assert 7 in bot.tg.deleted                     # «hisoblanmoqda» xabari qolib ketmaydi
+    press(bot, "v:rivals", message_id=8)
+    assert bot.tg.photos[-1]["photo"] == "KARTA"   # ikkinchi safar qayta yuklanmaydi
+
+
+def test_rasmli_xabardagi_tugma_uni_ochirib_yangi_xabar_yuboradi(tmp_path):
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    press(bot, "lg:77")
+    sent, edits = len(bot.tg.sent), len(bot.tg.edits)
+    bot.handle({"callback_query": {"id": "q", "data": "tx:rivals", "message": {
+        "chat": {"id": CHAT}, "message_id": 40, "photo": [{"file_id": "KARTA"}]}}})
+    assert 40 in bot.tg.deleted
+    assert len(bot.tg.sent) == sent + 1 and len(bot.tg.edits) == edits   # tahrir emas, yangi xabar
+    text = bot.tg.sent[-1]["text"]
+    assert "Jadval" in text and html_ok(text)
+    assert "v:rivals" in _buttons(bot.tg.sent[-1]["reply_markup"])       # rasmga qaytish tugmasi
+
+
+def test_rasm_ketmasa_raqiblar_matnda_qoladi(tmp_path):
+    bot = _bot_with(CardTelegram(fail=True), tmp_path)
+    say(bot, "34191")
+    press(bot, "lg:77")
+    assert "Jadval" in bot.tg.last_text and not bot.tg.deleted
+
+
+def test_karta_chizilmasa_bolim_yiqilmaydi(tmp_path, monkeypatch):
+    from tgbot import cards
+    monkeypatch.setattr(cards, "rivals", lambda p: (_ for _ in ()).throw(OSError("shrift yo'q")))
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    press(bot, "lg:77")
+    assert not bot.tg.photos and "Jadval" in bot.tg.last_text
+
+
+def test_karta_kirill_va_emoji_nomlarda_chiziladi():
+    """Shriftda yo'q belgilar olib tashlanadi; xato payload — rasm yo'q."""
+    from tgbot import cards
+    assert cards.clean("Тошкент ⚽ Юнайтед 🏆") == "Тошкент Юнайтед"
+    assert cards.clean("🏆") == "—"
+    assert cards.rivals({"error": "Liga topilmadi."}) is None
+
+
 def test_h2h_tur_tugmasi_tarkibni_ochadi(bot):
     """H2H dagi «GW…» tugmasi jamoa ID siz ham ishlaydi va H2H ga qaytaradi."""
     press(bot, "hg:11")

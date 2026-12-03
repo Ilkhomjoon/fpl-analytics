@@ -116,6 +116,9 @@ class BotApp:
         self.busy: set[str] = set()
         self.busy_lock = threading.Lock()
         self.cache: dict[tuple, tuple[float, str, dict]] = {}
+        # Rasm ko'rinishi bor bo'limlar: kesh kaliti → {"photo": PNG baytlari yoki
+        # Telegram file_id, "caption": qisqa izoh}. Matn bilan birga yangilanadi.
+        self.photos: dict[tuple, dict] = {}
         self.worlds: dict[int, tuple[float, object]] = {}
         self.entry_locks: dict[int, threading.Lock] = {}
         self.locks_lock = threading.Lock()
@@ -132,11 +135,49 @@ class BotApp:
             payload["reply_markup"] = keyboard
         return (self.tg.call("sendMessage", payload) or {}).get("message_id")
 
-    def edit(self, chat_id, message_id, text: str, keyboard: dict | None = None) -> None:
+    def edit(self, chat_id, message_id, text: str, keyboard: dict | None = None) -> int | None:
+        """Xabarni joyida almashtiradi; xabar yo'q bo'lsa yangisini yuboradi.
+
+        Ishlatilgan xabar ID sini qaytaradi — keyingi yangilash o'shanga boradi.
+        """
         if not message_id:
-            self.send(chat_id, text, keyboard)
-            return
+            return self.send(chat_id, text, keyboard)
         self.tg.edit(message_id, text, keyboard or {"inline_keyboard": []}, chat_id=chat_id)
+        return message_id
+
+    def delete(self, chat_id, message_id) -> None:
+        if message_id:
+            self.tg.call("deleteMessage", {"chat_id": chat_id, "message_id": message_id}, timeout=10)
+
+    @staticmethod
+    def _with_row(keyboard: dict, button: dict) -> dict:
+        """Tugmani oxirgi («Menyu») qatoridan oldin alohida qator qilib qo'shadi."""
+        rows = list(keyboard.get("inline_keyboard", []))
+        return {"inline_keyboard": rows[:-1] + [[button]] + rows[-1:]}
+
+    def show(self, chat_id, message_id, key: str, cache_key: tuple, text: str,
+             keyboard: dict, as_text: bool = False) -> None:
+        """Bo'lim natijasini ko'rsatadi: rasmi bo'lsa — rasm, bo'lmasa (yoki ketmasa) — matn.
+
+        Telegram matnli xabarni rasmga aylantira olmaydi, shuning uchun rasm yangi
+        xabar bo'lib ketadi, «hisoblanmoqda» xabari esa o'chiriladi. Birinchi
+        yuborishdan keyin Telegram bergan `file_id` saqlanadi — qayta yuklanmaydi.
+        """
+        card = self.photos.get(cache_key)
+        sender = getattr(self.tg, "send_photo", None)
+        if card and sender and not as_text:
+            result = sender(chat_id, card["photo"], card["caption"], self._with_row(
+                keyboard, {"text": "📝 Matn ko'rinishi", "callback_data": f"tx:{key}"}))
+            if result:
+                sizes = result.get("photo") or []
+                if sizes and sizes[-1].get("file_id"):
+                    card["photo"] = sizes[-1]["file_id"]
+                self.delete(chat_id, message_id)
+                return
+        if card and sender:
+            keyboard = self._with_row(keyboard, {"text": "🖼 Rasm ko'rinishi",
+                                                 "callback_data": f"v:{key}"})
+        self.edit(chat_id, message_id, text, keyboard)
 
     def welcome(self, chat_id) -> None:
         """Xush kelibsiz: logo banneri bilan. Rasm ketmasa — oddiy matn.
@@ -271,6 +312,7 @@ class BotApp:
                                                world=world)
                     text = render.rivals(payload)
                     keyboard = self.back(key, self._rival_buttons(payload))
+                    self._card(cache_key, "rivals", payload, render.rivals_caption(payload))
                 elif key == "duel":
                     text = render.duel(rivalsview.duel(c, cfg, entry_id, arg, world=world))
                     keyboard = {"inline_keyboard": [[
@@ -280,6 +322,18 @@ class BotApp:
                     text = "Bu bo'lim topilmadi."
         self.cache[cache_key] = (time.time(), text, keyboard)
         return text, keyboard
+
+    def _card(self, cache_key: tuple, name: str, payload: dict, caption: str) -> None:
+        """Bo'limning rasm ko'rinishini chizib saqlaydi. Chizilmasa — bo'lim matnda qoladi."""
+        self.photos.pop(cache_key, None)
+        try:
+            from . import cards
+            png = getattr(cards, name)(payload)
+        except Exception:
+            log.exception("%s kartasi chizilmadi — matn yuboriladi", name)
+            return
+        if png:
+            self.photos[cache_key] = {"photo": png, "caption": caption}
 
     @staticmethod
     def _rival_buttons(payload: dict) -> list[list[dict]]:
@@ -297,9 +351,12 @@ class BotApp:
         rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
         return rows
 
-    def start_job(self, chat_id, message_id, key: str, arg: int = 0, fresh: bool = False) -> None:
+    def start_job(self, chat_id, message_id, key: str, arg: int = 0, fresh: bool = False,
+                  as_text: bool = False) -> None:
         """Bo'limni fonda hisoblab, xabarni yangilaydi."""
         user = self.users.get(chat_id)
+        if key == "rivals" and not arg:            # tanlangan liga — kesh kaliti bir xil bo'lsin
+            arg = int(user.get("league") or 0)
         needs = key not in ("h2h", "draft", "h2hgw")
         if needs and not user.get("entry_id"):
             self.edit(chat_id, message_id, WELCOME, self.back())
@@ -311,10 +368,11 @@ class BotApp:
             self.busy.add(str(chat_id))
 
         title = TITLES.get(key, {"h2hgw": f"H2H · GW{arg}"}.get(key, "Yakkama-yakka"))
-        cached = (key, int(user.get("entry_id") or 0), arg) in self.cache and not fresh
+        cache_key = (key, int(user.get("entry_id") or 0), arg)
+        cached = cache_key in self.cache and not fresh
         if not cached:
-            self.edit(chat_id, message_id, f"⏳ <b>{title}</b> hisoblanmoqda…\n"
-                      "<i>Birinchi marta 10–30 soniya, keyin tez.</i>")
+            message_id = self.edit(chat_id, message_id, f"⏳ <b>{title}</b> hisoblanmoqda…\n"
+                                   "<i>Birinchi marta 10–30 soniya, keyin tez.</i>")
 
         def job() -> None:
             try:
@@ -324,10 +382,11 @@ class BotApp:
                 text = (f"<b>{title}</b>\n\nHisoblashda xato: "
                         f"<code>{render.esc(type(exc).__name__)}</code>. Birozdan keyin qayta urining.")
                 keyboard = self.back(key if key not in ("duel", "h2hgw") else "")
+                self.photos.pop(cache_key, None)
             finally:
                 with self.busy_lock:
                     self.busy.discard(str(chat_id))
-            self.edit(chat_id, message_id, text, keyboard)
+            self.show(chat_id, message_id, key, cache_key, text, keyboard, as_text)
 
         if self.sync:
             job()
@@ -382,6 +441,12 @@ class BotApp:
             return
         self.tg.answer_callback(query.get("id", ""), "")
 
+        # Rasmli xabarni matnga almashtirib bo'lmaydi: u o'chiriladi, javob yangi
+        # xabar bo'lib ketadi (chatda doim bitta "jonli" xabar qoladi).
+        if message.get("photo"):
+            self.delete(chat_id, message_id)
+            message_id = None
+
         if data == "m":
             self.edit(chat_id, message_id, *self.menu(chat_id))
         elif data == "id":
@@ -391,6 +456,8 @@ class BotApp:
             self.start_job(chat_id, message_id, data[2:])
         elif data.startswith("r:"):
             self.start_job(chat_id, message_id, data[2:], fresh=True)
+        elif data.startswith("tx:"):
+            self.start_job(chat_id, message_id, data[3:], as_text=True)
         elif data.startswith("lg:") and data[3:].isdigit():
             self.users.update(chat_id, league=int(data[3:]))
             self.start_job(chat_id, message_id, "rivals", arg=int(data[3:]))
