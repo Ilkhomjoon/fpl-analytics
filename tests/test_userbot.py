@@ -588,7 +588,7 @@ def test_statistikada_voronka_va_tezlik(bot):
 
 def test_avtomatik_xabar_faqat_tanlangan_adminga_boradi(bot):
     """`bot_notify_chats` — xabar oluvchilar; qolgan adminlar statistikani ko'raveradi."""
-    bot.admins, bot.notify = {"900", "901"}, {"901"}
+    bot.admins, bot.notify_only = {"900", "901"}, {"901"}
     say(bot, "34191")
     assert [m["chat_id"] for m in bot.tg.sent if "Yangi foydalanuvchi" in m["text"]] == ["901"]
     say(bot, "/stats", chat=900)
