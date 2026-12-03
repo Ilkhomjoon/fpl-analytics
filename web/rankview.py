@@ -120,9 +120,7 @@ def build(client, cfg, entry_id: int, world=None) -> dict:
             if projections else 0.0)
 
     anchors = [tuple(a) for a in sample.get("anchors", [])]
-    if my_total:
-        anchors.append((rank, my_total))
-    density = bands.rank_density(anchors, rank)
+    density = bands.density_around(anchors, rank, my_total)
     after = bands.projected_rank(rank, edge, density, total_players)
 
     # ---- xavf va imkoniyat: tebranish = (mening ulushim − raqiblarniki) × EV

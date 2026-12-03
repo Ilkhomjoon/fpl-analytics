@@ -54,6 +54,18 @@ def test_zichlik_bir_xil_ochkoli_sahifalarda_ham_hisoblanadi():
     assert density == pytest.approx((1_940_000 - 1_812_000) / 5)
 
 
+def test_zichlik_tur_oynalayotganda_ham_hisoblanadi():
+    """Jonli ochko namunaga zid kelsa (GW13 dagi haqiqiy holat) — namunaning o'zidan olinadi."""
+    anchors = [(2_621_444, 690), (2_874_743, 685), (3_123_359, 679), (3_373_147, 674)]
+    assert bands.rank_density(anchors + [(2_998_596, 723)], 2_998_596) == 0.0   # xatoning o'zi
+    density = bands.density_around(anchors, 2_998_596, 723)
+    assert density == pytest.approx((3_123_359 - 2_874_743) / 6)
+    # Mos kelganda o'z nuqtasi ishlatiladi (aniqroq)
+    assert bands.density_around(anchors, 2_998_596, 682) == pytest.approx(
+        (2_998_596 - 2_874_743) / 3)
+    assert bands.density_around(anchors, 2_998_596, None) == pytest.approx(density)
+
+
 def test_zichlik_malumot_yetmasa_nol():
     assert bands.rank_density([], 100) == 0.0
     assert bands.rank_density([(100, 50)], 100) == 0.0

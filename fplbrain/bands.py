@@ -260,6 +260,19 @@ def rank_density(anchors: list[tuple[int, int]], rank: int) -> float:
     return (r2 - r1) / gap if gap > 0 else 0.0
 
 
+def density_around(anchors: list[tuple[int, int]], rank: int, my_total: int | None) -> float:
+    """Menejer o'rni atrofidagi zichlik — o'z nuqtasi bilan, u yaramasa namunaning o'zidan.
+
+    O'z nuqtasi (o'rin, ochko) aniqlikni oshiradi, lekin tur o'ynalayotganda u
+    namunaga ZID keladi: ochko jonli yangilanadi, o'rin va namuna esa tur
+    boshidagi holatda. Haqiqiy misol (GW13): 2,99 mln-o'rinda 723 ochko,
+    qo'shni nuqtalarda esa 685 va 679 — "pastroq o'rinda ko'proq ochko". Shunda
+    zichlik 0 chiqib, o'rin prognozi "hisoblab bo'lmadi" bo'lib qolardi.
+    """
+    density = rank_density(list(anchors) + [(rank, my_total)], rank) if my_total else 0.0
+    return density or rank_density(list(anchors), rank)
+
+
 def projected_rank(rank: int, edge: float, density: float, total_players: int) -> int:
     """Tur ichida raqiblardan `edge` ochko ko'p olinsa, taxminiy yangi o'rin."""
     return int(max(1, min(total_players, round(rank - edge * density))))
