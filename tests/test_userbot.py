@@ -604,3 +604,23 @@ def test_xabar_royxati_bosh_bolsa_hamma_adminga(tmp_path):
     cfg.bot_notify_chats = [901]
     app = BotApp(cfg, FakeClient(), tg=FakeTelegram(), users=Users(tmp_path / "u.json"), sync=True)
     assert app.notify == {"901"} and app.admins == {"900", "901"}
+
+
+def test_admin_korinishlarida_yangilash_tugmasi(bot):
+    bot.admins = {"900"}
+    say(bot, "34191")
+    say(bot, f"/user {CHAT}", chat=900)
+    assert f"us:{CHAT}" in _buttons(bot.tg.sent[-1]["reply_markup"])
+    say(bot, "/users", chat=900)
+    assert {"ul", "st"} <= _buttons(bot.tg.sent[-1]["reply_markup"])
+    say(bot, "/stats", chat=900)
+    assert {"ul", "st"} <= _buttons(bot.tg.sent[-1]["reply_markup"])
+
+
+def test_oxirgi_kirish_jurnaldagi_songgi_harakatdan_olinadi():
+    from tgbot.stats import user_detail, user_rows
+    users = {"1": {"entry_id": 5, "team": "A", "first_seen": 100, "last_seen": 100}}
+    events = [{"t": 100, "chat": "1", "kind": "start"},
+              {"t": 460, "chat": "1", "kind": "view", "key": "chips", "entry": 5}]
+    assert user_detail(events, users, 1)["last_seen"] == 460
+    assert user_rows(events, users)[0]["last_seen"] == 460

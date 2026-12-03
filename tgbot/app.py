@@ -498,7 +498,8 @@ class BotApp:
             if str(chat_id) in self.admins:
                 self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data)),
                           {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
-                                                 "callback_data": "ul"}]]})
+                                                 "callback_data": "ul"},
+                                                {"text": "🔄 Yangilash", "callback_data": "st"}]]})
             else:
                 self.send(chat_id, "Bu buyruq faqat adminlar uchun. Admin bo'lish uchun "
                                    "<code>config.yaml</code> ga qo'shing va botni qayta ishga "
@@ -550,12 +551,17 @@ class BotApp:
         buttons = [{"text": (r["username"] and "@" + r["username"] or r["name"] or r["chat"])[:22],
                     "callback_data": f"us:{r['chat']}"} for r in rows[:30]]
         keyboard = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-        keyboard.append([{"text": "📊 Statistika", "callback_data": "st"}])
+        keyboard.append([{"text": "📊 Statistika", "callback_data": "st"},
+                         {"text": "🔄 Yangilash", "callback_data": "ul"}])
         return render.users_list(rows, self.cfg.timezone), {"inline_keyboard": keyboard}
 
     def user_view(self, chat) -> tuple[str, dict]:
-        detail = user_detail(self.journal.read(), self.users.data, str(chat).strip())
-        keyboard = {"inline_keyboard": [[{"text": "◀ Foydalanuvchilar", "callback_data": "ul"}]]}
+        chat = str(chat).strip()
+        detail = user_detail(self.journal.read(), self.users.data, chat)
+        row = [{"text": "◀ Foydalanuvchilar", "callback_data": "ul"}]
+        if detail:
+            row.append({"text": "🔄 Yangilash", "callback_data": f"us:{chat}"})
+        keyboard = {"inline_keyboard": [row]}
         return render.user_card(detail, self.cfg.timezone), keyboard
 
     def touch(self, chat_id, sender: dict) -> None:
@@ -602,7 +608,8 @@ class BotApp:
                 self.edit(chat_id, message_id,
                           render.stats(summary(self.journal.read(), self.users.data)),
                           {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
-                                                 "callback_data": "ul"}]]})
+                                                 "callback_data": "ul"},
+                                                {"text": "🔄 Yangilash", "callback_data": "st"}]]})
             else:
                 self.edit(chat_id, message_id, *self.user_view(data[3:]))
         elif data == "m":

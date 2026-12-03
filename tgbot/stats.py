@@ -133,6 +133,9 @@ def _timings(views: list[dict]) -> dict[str, list[int]]:
 def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
     """Har foydalanuvchi bir qator — `/users` ro'yxati uchun; eng so'nggi faol birinchi."""
     views = Counter(e["chat"] for e in events if e.get("kind") == "view")
+    latest: dict[str, int] = {}
+    for e in events:
+        latest[e["chat"]] = max(latest.get(e["chat"], 0), e.get("t", 0))
     rows = []
     for chat, u in users.items():
         rows.append({
@@ -140,7 +143,8 @@ def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
             "team": u.get("team") or "", "entry_id": u.get("entry_id"),
             "entries": len(u.get("entries") or ([u["entry_id"]] if u.get("entry_id") else [])),
             "views": views.get(chat, 0),
-            "first_seen": u.get("first_seen"), "last_seen": u.get("last_seen"),
+            "first_seen": u.get("first_seen"),
+            "last_seen": max(u.get("last_seen") or 0, latest.get(chat, 0)) or None,
         })
     return sorted(rows, key=lambda r: -(r["last_seen"] or 0))
 
@@ -161,7 +165,9 @@ def user_detail(events: list[dict], users: dict[str, dict], chat) -> dict | None
         "chat": chat, "name": u.get("name") or "", "username": u.get("username") or "",
         "team": u.get("team") or "", "manager": u.get("manager") or "",
         "entry_id": u.get("entry_id"), "league": u.get("league") or 0, "goal": u.get("goal") or 0,
-        "first_seen": u.get("first_seen"), "last_seen": u.get("last_seen"),
+        "first_seen": u.get("first_seen"),
+        # users.json da vaqt 10 daqiqada bir yoziladi — jurnaldagi so'nggi harakat aniqroq
+        "last_seen": max([u.get("last_seen") or 0] + [e.get("t", 0) for e in mine]) or None,
         "entries": entries,
         "days": len({int(e.get("t", 0)) // DAY for e in mine if e.get("kind") != "denied"}),
         "views": len(views),
