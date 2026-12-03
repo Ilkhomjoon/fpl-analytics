@@ -116,6 +116,12 @@ def summary(events: list[dict], users: dict[str, dict], now: float | None = None
         "modes": Counter(e.get("mode", "rasm") for e in views),
         "popular_entries": Counter(e["entry"] for e in views if e.get("entry")).most_common(5),
         "feedback": sum(1 for e in events if e.get("kind") == "feedback"),
+        # Botni to'xtatganlar (bloklaganlar): hozir shu holatda turganlar va ular kim
+        "blocked": sum(1 for u in users.values() if u.get("blocked")),
+        "blocked_who": [who(c) for c, u in sorted(
+            users.items(), key=lambda kv: -(kv[1].get("blocked_at") or 0)) if u.get("blocked")][:8],
+        "blocked_week": sum(1 for e in events if e.get("kind") == "blocked"
+                            and e.get("t", 0) >= now - 7 * DAY),
         "recent": [who(c) for c, _ in sorted(
             users.items(), key=lambda kv: -(kv[1].get("first_seen") or 0))[:8]],
         "since": min((e.get("t", now) for e in events), default=None),
@@ -142,7 +148,7 @@ def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
             "chat": chat, "name": u.get("name") or "", "username": u.get("username") or "",
             "team": u.get("team") or "", "entry_id": u.get("entry_id"),
             "entries": len(u.get("entries") or ([u["entry_id"]] if u.get("entry_id") else [])),
-            "views": views.get(chat, 0),
+            "views": views.get(chat, 0), "blocked": bool(u.get("blocked")),
             "first_seen": u.get("first_seen"),
             "last_seen": max(u.get("last_seen") or 0, latest.get(chat, 0)) or None,
         })
@@ -165,6 +171,7 @@ def user_detail(events: list[dict], users: dict[str, dict], chat) -> dict | None
         "chat": chat, "name": u.get("name") or "", "username": u.get("username") or "",
         "team": u.get("team") or "", "manager": u.get("manager") or "",
         "entry_id": u.get("entry_id"), "league": u.get("league") or 0, "goal": u.get("goal") or 0,
+        "blocked": bool(u.get("blocked")), "blocked_at": u.get("blocked_at"),
         "first_seen": u.get("first_seen"),
         # users.json da vaqt 10 daqiqada bir yoziladi — jurnaldagi so'nggi harakat aniqroq
         "last_seen": max([u.get("last_seen") or 0] + [e.get("t", 0) for e in mine]) or None,

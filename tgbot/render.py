@@ -597,6 +597,11 @@ def stats(s: dict) -> str:
     ]
     if s.get("denied"):
         lines.append(f"Yopiq sinovda rad etilgan: {s['denied']} kishi")
+    if s.get("blocked") or s.get("blocked_week"):
+        lines.append(f"Botni to'xtatgan: <b>{s.get('blocked', 0)}</b> kishi"
+                     f" (7 kunda {s.get('blocked_week', 0)})")
+        if s.get("blocked_who"):
+            lines.append("  " + esc(", ".join(s["blocked_who"])))
     if s["sections"]:
         lines += ["", "<b>Bo'limlar</b>"]
         lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["sections"]]
@@ -657,15 +662,18 @@ def users_list(rows: list[dict], tz: str = "Asia/Tashkent") -> str:
     for r in rows[:40]:
         who = f"@{r['username']}" if r["username"] else (r["name"] or r["chat"])
         team = f"{esc(r['team'])} ({r['entry_id']})" if r.get("entry_id") else "jamoa ulanmagan"
-        lines.append(f"• <b>{esc(who)}</b> — {team} · {r['entries']} ID · {r['views']} · "
-                     f"{when(r['last_seen'], tz)}")
+        lines.append(f"• {'🚫 ' if r.get('blocked') else ''}<b>{esc(who)}</b> — {team} · "
+                     f"{r['entries']} ID · {r['views']} · {when(r['last_seen'], tz)}")
     if len(rows) > 40:
         lines.append(f"… yana {len(rows) - 40} ta")
+    if any(r.get("blocked") for r in rows):
+        lines += ["", "🚫 — botni to'xtatgan (bloklagan)"]
     lines += ["", "<i>Batafsil: tugmani bosing yoki /user CHAT_ID</i>"]
     return clip("\n".join(lines))
 
 
-EVENT_NAMES = {"start": "birinchi marta kirdi", "id": "jamoa uladi", "view": "ochdi",
+EVENT_NAMES = {"blocked": "botni to'xtatdi", "unblocked": "botni qayta yoqdi",
+               "start": "birinchi marta kirdi", "id": "jamoa uladi", "view": "ochdi",
                "error": "xato", "denied": "rad etildi", "feedback": "fikr yozdi"}
 
 
@@ -676,7 +684,8 @@ def user_card(d: dict | None, tz: str = "Asia/Tashkent") -> str:
     who = " ".join(x for x in (d["name"], f"@{d['username']}" if d["username"] else "") if x)
     lines = [
         f"<b>{esc(who or d['chat'])}</b>",
-        f"Chat ID: <code>{d['chat']}</code>",
+        f"Chat ID: <code>{d['chat']}</code>"
+        + (f"\n🚫 <b>Botni to'xtatgan</b> — {when(d.get('blocked_at'), tz)}" if d.get("blocked") else ""),
         f"Kirdi: {when(d['first_seen'], tz)} · oxirgi: {when(d['last_seen'], tz)}"
         f" · faol kunlar: {d['days']}",
         f"Hozirgi jamoa: <b>{esc(d['team'] or '—')}</b>"

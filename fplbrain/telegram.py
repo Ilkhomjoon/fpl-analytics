@@ -220,6 +220,7 @@ class Telegram:
     def get_updates(self, offset: int, timeout: int = 25) -> list[dict]:
         result = self.call("getUpdates", {
             "offset": offset, "timeout": timeout,
-            "allowed_updates": ["message", "callback_query"],
+            # my_chat_member — foydalanuvchi botni to'xtatdi/blokladi yoki qayta yoqdi
+            "allowed_updates": ["message", "callback_query", "my_chat_member"],
         }, timeout=timeout + 10)
         return result or []

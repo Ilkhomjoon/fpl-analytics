@@ -569,6 +569,9 @@ class BotApp:
         user = self.users.get(chat_id)
         now = int(time.time())
         fields = {"last_seen": now}
+        if user.get("blocked"):                    # yozyapti — demak qayta yoqqan
+            fields["blocked"] = False
+            self.journal.add(chat_id, "unblocked")
         if not user.get("first_seen"):
             fields["first_seen"] = now
             self.journal.add(chat_id, "start")
@@ -638,8 +641,34 @@ class BotApp:
         elif data.startswith("hg:") and data[3:].isdigit():
             self.start_job(chat_id, message_id, "h2hgw", arg=int(data[3:]))
 
+    def on_member(self, change: dict) -> None:
+        """Foydalanuvchi botni to'xtatdi (blokladi) yoki qayta yoqdi.
+
+        Telegram buni faqat shaxsiy chatda va faqat BLOKLASH uchun aytadi:
+        «Stop bot» / «Delete and block». Chatni bloklamasdan o'chirish haqida
+        hech qanday xabar kelmaydi — uni bilib bo'lmaydi.
+        """
+        chat = change.get("chat") or {}
+        status = (change.get("new_chat_member") or {}).get("status")
+        chat_id = chat.get("id")
+        if chat_id is None or chat.get("type") not in (None, "private"):
+            return
+        known = bool(self.users.get(chat_id))
+        if status == "kicked":
+            self.users.update(chat_id, blocked=True, blocked_at=int(time.time()))
+            self.journal.add(chat_id, "blocked")
+            if known:
+                self.notify_admins(f"🚫 Botni to'xtatdi: {render.esc(self.label(chat_id))}"
+                                   + (f" — {render.esc(self.users.get(chat_id).get('team'))}"
+                                      if self.users.get(chat_id).get("team") else ""))
+        elif status == "member" and self.users.get(chat_id).get("blocked"):
+            self.users.update(chat_id, blocked=False)
+            self.journal.add(chat_id, "unblocked")
+
     def handle(self, update: dict) -> None:
-        if "callback_query" in update:
+        if "my_chat_member" in update:
+            self.on_member(update["my_chat_member"])
+        elif "callback_query" in update:
             self.on_callback(update["callback_query"])
         elif "message" in update:
             self.on_message(update["message"])

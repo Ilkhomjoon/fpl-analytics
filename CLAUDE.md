@@ -600,6 +600,11 @@ Tartib bo'yicha, eng foydalisidan:
   Avtomatik xabarlar (yangi foydalanuvchi, bo'limdagi xato, `/fikr`) —
   `bot_notify_chats` ga; u bo'sh bo'lsa hamma adminga.
   Oddiy xabar matni yozilmaydi (faqat `/fikr` matni).
+  **Botni to'xtatganlar** (`my_chat_member`, `BotApp.on_member`): Telegram faqat
+  BLOKLASHNI aytadi («Stop bot», «Delete and block») — `users.json` da `blocked`,
+  `/stats` va `/users` da ko'rinadi. Chatni bloklamasdan o'chirishni bilib
+  bo'lmaydi (Telegram xabar bermaydi). Kelajakdagi ommaviy xabarlarda
+  `blocked` bo'lganlarga yuborilmasin.
   Excel'ga chiqarish: `python tools/bot_export.py` (5 varaq, fayl `data/bot/` da). **Hozir hamma narsa bepul** — to'lov/obuna darajalari yo'q;
   yagona cheklov `bot_allowed_chats`.
 * **Brend — FPLUzbekistan** (ilgari «FPL Brain» deb nomlangan edi). Asl logolar

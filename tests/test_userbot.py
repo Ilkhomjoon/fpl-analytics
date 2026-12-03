@@ -648,3 +648,47 @@ def test_eksport_excel_varaqlari(tmp_path):
     assert [c.value for c in book["Bo'limlar"][2]] == ["@ali", 2, 2]
     assert book["Fikrlar"]["E2"].value == "yaxshi"
     book.save(tmp_path / "x.xlsx")
+
+
+def member(bot, status, chat=CHAT):
+    bot.handle({"my_chat_member": {"chat": {"id": chat, "type": "private"},
+                                   "new_chat_member": {"status": status}}})
+
+
+def test_botni_toxtatgan_foydalanuvchi_belgilanadi(bot):
+    """«Stop bot» — Telegram xabar beradi: holat saqlanadi, statistikada va kartada ko'rinadi."""
+    bot.admins = {"900"}
+    bot.handle({"message": {"chat": {"id": CHAT}, "text": "34191",
+                            "from": {"first_name": "Ali", "username": "ali_fpl"}}})
+    member(bot, "kicked")
+    user = bot.users.get(CHAT)
+    assert user["blocked"] is True and user["blocked_at"]
+    assert "to'xtatdi" in [m for m in bot.tg.sent if m["chat_id"] == "900"][-1]["text"]
+    say(bot, "/stats", chat=900)
+    assert "Botni to'xtatgan: <b>1</b>" in bot.tg.sent[-1]["text"] and "@ali_fpl" in bot.tg.sent[-1]["text"]
+    say(bot, "/users", chat=900)
+    assert "🚫 <b>@ali_fpl</b>" in bot.tg.sent[-1]["text"]
+    say(bot, f"/user {CHAT}", chat=900)
+    card = bot.tg.sent[-1]["text"]
+    assert "Botni to'xtatgan" in card and "botni to'xtatdi" in card and html_ok(card)
+
+
+def test_qaytgan_foydalanuvchi_toxtatgan_deb_qolmaydi(bot):
+    say(bot, "34191")
+    member(bot, "kicked")
+    member(bot, "member")                          # Telegram: qayta yoqdi
+    assert bot.users.get(CHAT)["blocked"] is False
+    member(bot, "kicked")
+    say(bot, "/menu")                              # xabar kelmagan bo'lsa ham — yozdi, demak qaytgan
+    assert bot.users.get(CHAT)["blocked"] is False
+    kinds = [e["kind"] for e in bot.journal.read()]
+    assert kinds.count("blocked") == 2 and kinds.count("unblocked") == 2
+
+
+def test_guruhdagi_ozgarish_va_notanish_chat_etiborsiz(bot):
+    bot.admins = {"900"}
+    bot.handle({"my_chat_member": {"chat": {"id": -100, "type": "supergroup"},
+                                   "new_chat_member": {"status": "kicked"}}})
+    assert bot.users.get(-100) == {}
+    member(bot, "kicked", chat=777)                # botga hech yozmagan odam — adminga xabar yo'q
+    assert not [m for m in bot.tg.sent if m["chat_id"] == "900"]
