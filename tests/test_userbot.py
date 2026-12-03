@@ -16,7 +16,7 @@ from tgbot import render
 from tgbot.app import SECTIONS, BotApp, Users
 
 CHAT = 555
-ALLOWED_TAGS = {"b", "i", "code"}
+ALLOWED_TAGS = {"b", "i", "code", "pre"}
 
 
 class FakeTelegram:
@@ -478,8 +478,8 @@ def test_jurnal_va_admin_hisoboti(bot):
     bot.admins = {str(CHAT)}
     say(bot, "/stats")
     text = bot.tg.sent[-1]["text"]
-    assert html_ok(text) and "Foydalanuvchilar: <b>1</b>" in text
-    assert "Jamoam — 3" in text and "@ali_fpl" in text and "2 ta jamoa" in text
+    assert html_ok(text) and re.search(r"Jami +1\b", text)
+    assert re.search(r"Jamoam +3\b", text) and "@ali_fpl" in text and "<b>2</b> jamoa" in text
 
 
 def test_statistika_yigmasi_davrlarni_ajratadi():
@@ -583,7 +583,7 @@ def test_statistikada_voronka_va_tezlik(bot):
     say(bot, "/stats")
     text = bot.tg.sent[-1]["text"]
     assert html_ok(text) and "Voronka" in text and "Javob tezligi" in text
-    assert "kirdi 1 → jamoa uladi 1 → bo'lim ochdi 1" in text
+    assert re.search(r"Kirdi +1\nJamoa uladi +1\nBo'lim ochdi +1\n", text)
 
 
 def test_avtomatik_xabar_faqat_tanlangan_adminga_boradi(bot):
@@ -592,7 +592,7 @@ def test_avtomatik_xabar_faqat_tanlangan_adminga_boradi(bot):
     say(bot, "34191")
     assert [m["chat_id"] for m in bot.tg.sent if "Yangi foydalanuvchi" in m["text"]] == ["901"]
     say(bot, "/stats", chat=900)
-    assert "Bot statistikasi" in bot.tg.sent[-1]["text"]
+    assert "BOT STATISTIKASI" in bot.tg.sent[-1]["text"]
 
 
 def test_xabar_royxati_bosh_bolsa_hamma_adminga(tmp_path):

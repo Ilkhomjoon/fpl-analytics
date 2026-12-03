@@ -584,63 +584,100 @@ SECTION_NAMES = {"squad": "Jamoam", "rank": "O'rnim", "captain": "Kapitan",
                  "h2hgw": "H2H tur tarkibi", "pace": "Maqsad"}
 
 
+def _table(rows: list[tuple], bar: bool = False) -> str:
+    """Tekis ustunli jadval (<pre>): nom chapda, raqamlar o'ngda — ko'z bilan o'qish oson.
+
+    Satr tor tutiladi (telefonda ~30 belgi sig'adi), shuning uchun uzun ismlar
+    bu yerga qo'yilmaydi. `bar` — birinchi raqam bo'yicha ustuncha chiziladi.
+    """
+    rows = [tuple(str(c) for c in r) for r in rows]
+    if not rows:
+        return ""
+    wide = max(len(r[0]) for r in rows)
+    cols = [max(len(r[i]) for r in rows if len(r) > i) for i in range(1, max(len(r) for r in rows))]
+    top = max((float(r[1]) for r in rows), default=0) if bar else 0
+    out = []
+    for r in rows:
+        line = r[0].ljust(wide) + "".join("  " + c.rjust(cols[i]) for i, c in enumerate(r[1:]))
+        if bar and top > 0:
+            line += "  " + "█" * max(1, round(float(r[1]) / top * 8))
+        out.append(line)
+    return "<pre>" + esc("\n".join(out)) + "</pre>"
+
+
 def stats(s: dict, tz: str = "Asia/Tashkent") -> str:
-    """`/stats` — adminlar uchun: nechta foydalanuvchi, kim faol, qaysi bo'lim ishlatiladi."""
-    lines = [
-        "<b>Bot statistikasi</b>",
-        f"Foydalanuvchilar: <b>{s['users']}</b> (jamoa ulagan: {s['with_entry']})",
-        f"Yangi: bugun {s['new_today']} · 7 kunda {s['new_week']}",
-        f"Faol: bugun {s['active_today']} · 7 kunda {s['active_week']}",
-        f"Qaytib kelgan (2+ kun): {s['returning']}",
-        f"Bo'lim ochishlar: <b>{s['views']}</b> (bugun {s['views_today']})",
-        f"Ko'rilgan jamoalar: {s['entries_seen']}",
-    ]
+    """`/stats` — adminlar uchun: nechta foydalanuvchi, kim faol, qaysi bo'lim ishlatiladi.
+
+    Bo'limlar sarlavha bilan ajratilgan, raqamlar tekis ustunda: bitta qatorga
+    tiqilgan matn telefonda o'qilmasdi.
+    """
+    lines = ["📊 <b>BOT STATISTIKASI</b>"]
     if s.get("last_use"):
         u = s["last_use"]
-        lines.insert(1, f"Oxirgi foydalanish: <b>{when(u['t'], tz)}</b> — {esc(u['who'])} · "
-                        f"{esc(SECTION_NAMES.get(u['key'], u['key']))}")
+        lines += ["", "🕐 <b>Oxirgi foydalanish</b>",
+                  f"<b>{when(u['t'], tz)}</b> · {esc(SECTION_NAMES.get(u['key'], u['key']))}",
+                  esc(u["who"])]
+
+    people = [("Jami", s["users"]), ("Jamoa ulagan", s["with_entry"]),
+              ("Yangi: bugun", s["new_today"]), ("Yangi: 7 kunda", s["new_week"]),
+              ("Faol: bugun", s["active_today"]), ("Faol: 7 kunda", s["active_week"]),
+              ("Qaytgan (2+ kun)", s["returning"]), ("Ko'rilgan jamoalar", s["entries_seen"])]
     if s.get("denied"):
-        lines.append(f"Yopiq sinovda rad etilgan: {s['denied']} kishi")
+        people.append(("Rad etilgan", s["denied"]))
+    lines += ["", "👥 <b>Foydalanuvchilar</b>", _table(people)]
+
     if s.get("blocked") or s.get("blocked_week"):
-        lines.append(f"Botni to'xtatgan: <b>{s.get('blocked', 0)}</b> kishi"
-                     f" (7 kunda {s.get('blocked_week', 0)})")
-        if s.get("blocked_who"):
-            lines.append("  " + esc(", ".join(s["blocked_who"])))
+        lines += ["", f"🚫 Botni to'xtatgan: <b>{s.get('blocked', 0)}</b> kishi"
+                      f" (7 kunda {s.get('blocked_week', 0)})"]
+        lines += [f"• {esc(who)}" for who in s.get("blocked_who") or []]
+
+    lines += ["", f"📂 <b>Bo'limlar</b> — {s['views']} ochish (bugun {s['views_today']})"]
     if s["sections"]:
-        lines += ["", "<b>Bo'limlar</b>"]
-        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["sections"]]
+        lines.append(_table([(SECTION_NAMES.get(key, key), n) for key, n in s["sections"]], bar=True))
+
     if s["top"]:
-        lines += ["", "<b>Eng faol</b>"]
-        lines += [f"• {esc(who)} — {n}" for who, n in s["top"]]
+        lines += ["", "🏆 <b>Eng faol</b>"]
+        lines += [f"<b>{n}</b> · {esc(who)}" for who, n in s["top"]]
     if s["multi_entry"]:
-        lines += ["", "<b>Bir nechta jamoani ko'rganlar</b>"]
-        lines += [f"• {esc(who)} — {n} ta jamoa" for who, n in s["multi_entry"]]
+        lines += ["", "🔎 <b>Bir nechta jamoani ko'rganlar</b>"]
+        lines += [f"<b>{n}</b> jamoa · {esc(who)}" for who, n in s["multi_entry"]]
+
     f = s.get("funnel") or {}
     if f.get("started"):
-        lines += ["", "<b>Voronka</b>",
-                  f"kirdi {f['started']} → jamoa uladi {f['connected']} → bo'lim ochdi "
-                  f"{f['viewed']} → boshqa kuni qaytdi {f['returned']}"]
-    if any(d["views"] or d["users"] for d in s.get("daily", [])):
-        lines += ["", "<b>So'nggi 7 kun</b> (kishi / ochish, bugun — oxirgisi)",
-                  "<code>" + "  ".join(f"{d['users']}/{d['views']}" for d in s["daily"]) + "</code>"]
+        lines += ["", "🔻 <b>Voronka</b>",
+                  _table([("Kirdi", f["started"]), ("Jamoa uladi", f["connected"]),
+                          ("Bo'lim ochdi", f["viewed"]), ("Boshqa kuni qaytdi", f["returned"])])]
+
+    days = [d for d in s.get("daily", []) if d["views"] or d["users"]]
+    if days:
+        names = {0: "bugun", 1: "kecha"}
+        lines += ["", "📅 <b>So'nggi 7 kun</b>",
+                  _table([("kun", "kishi", "ochish")]
+                         + [(names.get(d["ago"], f"{d['ago']} kun oldin"), d["users"], d["views"])
+                            for d in reversed(days)])]
+
     if s.get("speed"):
-        lines += ["", "<b>Javob tezligi</b> (o'rtacha / eng sekin, soniya)"]
-        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {avg} / {worst}"
-                  for key, avg, worst, _ in s["speed"]]
+        lines += ["", "⏱ <b>Javob tezligi</b> (soniya)",
+                  _table([("bo'lim", "o'rtacha", "eng sekin")]
+                         + [(SECTION_NAMES.get(key, key), avg, worst) for key, avg, worst, _ in s["speed"]])]
+
+    extra = []
     modes = s.get("modes") or {}
     if modes.get("matn"):
-        lines.append(f"\nMatn ko'rinishiga o'tilgan: {modes['matn']} marta "
-                     f"(rasm {modes.get('rasm', 0)})")
-    if s.get("popular_entries"):
-        lines += ["", "<b>Eng ko'p ko'rilgan jamoalar</b>",
-                  "• " + ", ".join(f"{entry} ({n})" for entry, n in s["popular_entries"])]
+        extra.append(f"Matn ko'rinishi: {modes['matn']} marta (rasm {modes.get('rasm', 0)})")
     if s.get("feedback"):
-        lines.append(f"\nFikrlar: {s['feedback']} ta")
+        extra.append(f"Fikrlar: {s['feedback']} ta")
+    if extra:
+        lines += ["", "📝 <b>Boshqa</b>"] + [f"• {x}" for x in extra]
+
+    if s.get("popular_entries"):
+        lines += ["", "⭐ <b>Eng ko'p ko'rilgan jamoalar</b>",
+                  _table([(f"ID {entry}", n) for entry, n in s["popular_entries"]])]
     if s["recent"]:
-        lines += ["", "<b>So'nggi qo'shilganlar</b>", "• " + esc(", ".join(s["recent"]))]
+        lines += ["", "🆕 <b>So'nggi qo'shilganlar</b>"] + [f"• {esc(who)}" for who in s["recent"]]
     if s["errors"]:
-        lines += ["", "<b>Xatolar</b>"]
-        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["errors"]]
+        lines += ["", "⚠️ <b>Xatolar</b>",
+                  _table([(SECTION_NAMES.get(key, key), n) for key, n in s["errors"]])]
     if not s.get("since"):
         lines += ["", "<i>Jurnal hozir boshlandi — raqamlar shu paytdan yig'iladi.</i>"]
     return clip("\n".join(lines))
