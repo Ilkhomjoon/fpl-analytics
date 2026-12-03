@@ -31,9 +31,7 @@ from fplbrain.ev import EVEngine, PlayerEV, build_profile, form_baseline
 from fplbrain.squad import load_squad, squad_ev
 from fplbrain.sections import Report
 from fplbrain.store import Store
-from fplbrain.telegram import (
-    FULL_BUTTON, REFRESH_BUTTON, Telegram, build_keyboard,
-)
+from fplbrain.telegram import Telegram
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -215,9 +213,9 @@ def main() -> int:
     parser.add_argument("--out", metavar="FAYL", nargs="?", const="hisobot.html",
                         help="hisobotni HTML faylga yozadi (default: hisobot.html)")
     parser.add_argument("--full-text", action="store_true",
-                        help="tugmalar o'rniga to'liq matnni jo'natadi (eski uslub)")
+                        help="ta'sirsiz: to'liq matn endi standart (eski buyruqlar buzilmasin)")
     parser.add_argument("--save-only", action="store_true",
-                        help="faqat hisoblab saqlaydi, hech narsa jo'natmaydi (bot uchun)")
+                        help="faqat hisoblab saqlaydi, hech narsa jo'natmaydi")
     parser.add_argument("--offline", action="store_true", help="faqat keshdan o'qiydi")
     parser.add_argument("--no-rivals", action="store_true", help="raqiblar tahlilini o'tkazib yuboradi")
     parser.add_argument("--strategy", choices=["auto", "safe", "balanced", "aggressive"],
@@ -476,13 +474,10 @@ def main() -> int:
         return 0
 
     tg = Telegram(cfg.telegram_token, cfg.telegram_chat_id, dry_run=args.dry_run)
-    if args.full_text:
-        tg.send(text)
-    else:
-        # Standart: qisqa xulosa + bo'lim tugmalari. To'liq matn "📄 Hammasi" da.
-        tg.send_menu(rep.summary + "\n\n<i>Bo'limni tanlang:</i>",
-                     build_keyboard(rep.sections, columns=2,
-                                    extra_rows=[[FULL_BUTTON, REFRESH_BUTTON]]))
+    # Doim to'liq matn. Ilgari standart — bo'lim tugmalari edi, lekin ularni
+    # tinglaydigan `bot.py` olib tashlangan: tugmalar javobsiz qolardi (yoki shu
+    # token bilan ishlayotgan `userbot.py` ga notanish buyruq bo'lib borardi).
+    tg.send(text)
 
     if tg.failed and not args.dry_run:
         # Tarmoq yo'q bo'lsa ham mehnat yo'qolmasin — hisobotni faylga yozamiz

@@ -581,8 +581,12 @@ Tartib bo'yicha, eng foydalisidan:
   tavsifi va buyruqlar menyusi `python tools/bot_profile.py --apply` bilan
   yoziladi; **avatar faqat @BotFather orqali** (`/setuserpic`,
   `tgbot/assets/avatar.png`) — Bot API bunga ruxsat bermaydi.
-* **Eski `bot.py` o'zgarmagan** (kanal uchun tayyor hisobot, `run.py` orqali).
-  Ikkalasini **bitta token** bilan bir vaqtda ishlatib bo'lmaydi.
+* **Eski `bot.py` olib tashlangan** (bitta chat uchun hisobot tugmalarini
+  tinglardi; `userbot.py` bilan bitta tokenda ishlay olmasdi). `run.py` qolgan:
+  u faqat **yuboradi**, shuning uchun bot bilan birga ishlayveradi — endi doim
+  to'liq matn jo'natadi, tugmali menyu emas (tinglovchisi yo'q). Diqqat:
+  GitHub `main` dagi kunlik Actions hali **eski** `run.py` ni ishlatadi va
+  tugmali menyu yuboradi — u tugmalar endi javobsiz.
 * Sinov: `tests/test_userbot.py` (soxta Telegram). Haqiqiy Telegram bilan
   **hali sinalmagan** — birinchi ishga tushirishni egasi qiladi.
 

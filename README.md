@@ -255,47 +255,22 @@ o'tish ehtimoli ancha yuqori.
 
 ## Telegram boti
 
-Hisobot bitta uzun devor emas — **qisqa xulosa + tugmalar**. Tugmani bosganingizda
-o'sha bo'lim o'sha xabarning o'zida ochiladi, "◀ Menyu" bilan orqaga qaytasiz.
+Ikki narsa bor, ikkalasi bitta token bilan birga ishlay oladi:
 
-```
-📊 FPL — GW3
-28-avgust · deadline 28.08 22:30 (6 soat qoldi)
-O'rin: 2,434,397 (24.8%) · qiymat 100.0m · 2 FT · bank 1.0m
-🔁 James ➜ Guéhi (+10.4 EV)
-🅲 Szoboszlai — 5.1 EV · 10+: 14%
-
-[🎯 Strategiya] [🔁 Transfer]
-[🅲 Kapitan]    [🧠 Jamoam]
-[📋 11 lik]     [📅 Turlar]
-[👥 Raqiblar]   [💷 Narxlar]
-[🎴 Chip]
-[📄 Hammasi]    [🔄 Yangilash]
-```
-
-Ikki qism alohida ishlaydi:
-
-- **`run.py`** tahlilni hisoblab, bo'limlarni `data/store/last_report.json` ga
-  saqlaydi va menyu xabarini jo'natadi. Jadval bo'yicha (GitHub Actions) shu
-  ishlaydi.
-- **`bot.py`** tugma bosilishini tinglaydi va saqlangan bo'limni **darhol**
-  ko'rsatadi — qayta hisoblamaydi. U sizning kompyuteringizda ishlab turishi
-  kerak:
+- **`userbot.py`** — ko'p foydalanuvchili bot: har kim o'z jamoa ID sini
+  yuboradi va bo'limlarni tugma bilan ochadi. Ishga tushirish va serverga
+  qo'yish: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ```powershell
-python bot.py
+python userbot.py
 ```
 
-Buyruqlar: `/menu`, `/yangila` (qaytadan hisoblash), `/holat`.
+- **`run.py`** — bitta jamoa uchun tayyor hisobotni `TELEGRAM_CHAT_ID` ga
+  **to'liq matn** qilib jo'natadi (faqat yuboradi, tinglamaydi) va bo'limlarni
+  `data/store/last_report.json` ga saqlaydi.
 
-Bot faqat `TELEGRAM_CHAT_ID` da ko'rsatilgan kanal bilan ishlaydi — begona
-odam tugmani bossa, javob bermaydi.
-
-`bot.py` ishlamayotgan paytda tugmalar javob bermaydi. Faqat matn kerak bo'lsa:
-
-```powershell
-python run.py --full-text
-```
+Eski bitta-chatli `bot.py` (hisobot tugmalarini tinglovchi) olib tashlangan —
+uning o'rnida `userbot.py`.
 
 ## Nima qiladi
 
@@ -335,8 +310,8 @@ python serve.py --demo                              # web sahifa, soxta ma'lumot
 python serve.py                                     # web sahifa, haqiqiy ma'lumot
 python run.py --demo --dry-run                      # soxta ma'lumot bilan namuna
 python run.py --dry-run                             # haqiqiy ma'lumot, JO'NATMAYDI
-python run.py                                       # Telegramga menyu jo'natadi
-python bot.py                                       # tugmalarni tinglaydi
+python run.py                                       # Telegramga hisobot jo'natadi
+python userbot.py                                   # ko'p foydalanuvchili bot
 python run.py --dry-run --out                       # hisobot.html ga yozadi
 ```
 

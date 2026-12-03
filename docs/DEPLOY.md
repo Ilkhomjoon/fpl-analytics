@@ -9,11 +9,11 @@ Telegramda **@BotFather** → `/newbot` → nom va username → token beriladi
 (`1234567890:AA…` ko'rinishida).
 
 > **Mavjud tokenni ishlatsa ham bo'ladi** (hozir shunday: `.env` dagi token).
-> Yagona shart — eski `bot.py` bilan `userbot.py` ni **bir vaqtda** ishga
-> tushirmaslik: Telegram bitta tokenga bitta tinglovchiga ruxsat beradi,
-> ikkalasi bir-birining xabarlarini "yeb" qo'yadi. Kunlik hisobot
-> (`run.py`, GitHub Actions) bunga kirmaydi — u faqat xabar **yuboradi**,
-> tinglamaydi, shuning uchun bot bilan birga ishlayveradi.
+> Yagona shart — shu token bilan `userbot.py` ning **bitta** nusxasi ishlasin
+> (masalan, kompyuterda ham, serverda ham emas): Telegram bitta tokenga bitta
+> tinglovchiga ruxsat beradi, ikkitasi bir-birining xabarlarini "yeb" qo'yadi.
+> Kunlik hisobot (`run.py`, GitHub Actions) bunga kirmaydi — u faqat xabar
+> **yuboradi**, tinglamaydi. Eski bitta-chatli `bot.py` olib tashlangan.
 
 ## 2. O'z kompyuteringizda sinash
 
