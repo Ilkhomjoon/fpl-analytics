@@ -304,7 +304,7 @@ def test_raqiblar_rasm_bolib_ketadi_va_file_id_qayta_ishlatiladi(tmp_path):
     card = bot.tg.photos[-1]
     assert isinstance(card["photo"], bytes) and card["photo"].startswith(PNG)
     assert "Raqiblar" in card["caption"] and html_ok(card["caption"]) and len(card["caption"]) <= 1024
-    assert {"tx:rivals", "m"} <= _buttons(card["keyboard"])
+    assert {"tx:rivals:77", "m"} <= _buttons(card["keyboard"])
     assert any(d.startswith("du:") for d in _buttons(card["keyboard"]))
     assert 7 in bot.tg.deleted                     # «hisoblanmoqda» xabari qolib ketmaydi
     press(bot, "v:rivals", message_id=8)
@@ -316,13 +316,13 @@ def test_rasmli_xabardagi_tugma_uni_ochirib_yangi_xabar_yuboradi(tmp_path):
     say(bot, "34191")
     press(bot, "lg:77")
     sent, edits = len(bot.tg.sent), len(bot.tg.edits)
-    bot.handle({"callback_query": {"id": "q", "data": "tx:rivals", "message": {
+    bot.handle({"callback_query": {"id": "q", "data": "tx:rivals:77", "message": {
         "chat": {"id": CHAT}, "message_id": 40, "photo": [{"file_id": "KARTA"}]}}})
     assert 40 in bot.tg.deleted
     assert len(bot.tg.sent) == sent + 1 and len(bot.tg.edits) == edits   # tahrir emas, yangi xabar
     text = bot.tg.sent[-1]["text"]
     assert "Jadval" in text and html_ok(text)
-    assert "v:rivals" in _buttons(bot.tg.sent[-1]["reply_markup"])       # rasmga qaytish tugmasi
+    assert "im:rivals:77" in _buttons(bot.tg.sent[-1]["reply_markup"])   # rasmga qaytish tugmasi
 
 
 def test_rasm_ketmasa_raqiblar_matnda_qoladi(tmp_path):
@@ -339,6 +339,37 @@ def test_karta_chizilmasa_bolim_yiqilmaydi(tmp_path, monkeypatch):
     say(bot, "34191")
     press(bot, "lg:77")
     assert not bot.tg.photos and "Jadval" in bot.tg.last_text
+
+
+@pytest.mark.parametrize("data, word", [("v:squad", "Jamoam"), ("v:h2h", "H2H")])
+def test_jamoam_va_h2h_ham_rasm_bolib_ketadi(tmp_path, data, word):
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    press(bot, data)
+    card = bot.tg.photos[-1]
+    assert card["photo"].startswith(PNG) and word in card["caption"]
+    assert html_ok(card["caption"]) and len(card["caption"]) <= 1024
+    key = data[2:]
+    assert f"tx:{key}:0" in _buttons(card["keyboard"])
+    # «Matn ko'rinishi» → matn, undagi «Rasm ko'rinishi» → yana rasm
+    bot.handle({"callback_query": {"id": "q", "data": f"tx:{key}:0", "message": {
+        "chat": {"id": CHAT}, "message_id": 41, "photo": [{"file_id": "KARTA"}]}}})
+    assert word in bot.tg.sent[-1]["text"]
+    assert f"im:{key}:0" in _buttons(bot.tg.sent[-1]["reply_markup"])
+    press(bot, f"im:{key}:0", message_id=42)
+    assert bot.tg.photos[-1]["photo"] == "KARTA" and 42 in bot.tg.deleted
+
+
+def test_notanish_bolimga_korinish_tugmasi_etiborsiz(tmp_path):
+    bot = _bot_with(CardTelegram(), tmp_path)
+    press(bot, "tx:yoq_bunaqa:1")
+    assert not bot.tg.sent and not bot.tg.edits and not bot.tg.photos
+
+
+def test_h2h_tur_kartasi_tarkib_bolmasa_matnga_qaytadi():
+    from tgbot import cards
+    assert cards.h2h_round({"rows": []}, 5) is None
+    assert cards.squad({"error": "x"}) is None and cards.h2h({}) is None
 
 
 def test_karta_kirill_va_emoji_nomlarda_chiziladi():

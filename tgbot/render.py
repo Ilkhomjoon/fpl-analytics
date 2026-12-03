@@ -256,6 +256,28 @@ def rivals(p: dict) -> str:
     return clip("\n".join(lines))
 
 
+def squad_caption(p: dict) -> str:
+    """«Jamoam» kartasi ostidagi izoh: zaxiradagilar nega zaxirada (rasmda bu yo'q)."""
+    if not p or p.get("error"):
+        return ""
+    lines = [f"<b>Jamoam · GW{p['event']}</b>",
+             f"Kutilayotgan ochko: <b>{ev0(p.get('xi_ev_captain') or p['xi_ev'])}</b>"
+             f" · kapitan <b>{esc(p.get('captain'))}</b>"]
+    reasons = [f"{esc(r['name'])} — {esc(r['reason'])}"
+               for r in p["players"] if not r["in_xi"] and r.get("reason")]
+    extra = "<i>Zaxira: " + "; ".join(reasons) + "</i>"
+    if reasons and len(extra) < 800:               # izoh chegarasi 1024 — tegni yarmida kesmaymiz
+        lines.append(extra)
+    return "\n".join(lines)
+
+
+def h2h_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    return ("<b>H2H — model ekspertlarga qarshi</b>\n"
+            "<i>Tur tugmasini bosing — o'sha turning ikkala tarkibi.</i>")
+
+
 def rivals_caption(p: dict) -> str:
     """Rasm (karta) ostidagi qisqa izoh — tafsilot rasmning o'zida."""
     if not p or p.get("error"):

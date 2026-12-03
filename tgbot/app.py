@@ -157,6 +157,7 @@ class BotApp:
 
     def show(self, chat_id, message_id, key: str, cache_key: tuple, text: str,
              keyboard: dict, as_text: bool = False) -> None:
+        arg = cache_key[2]
         """Bo'lim natijasini ko'rsatadi: rasmi bo'lsa — rasm, bo'lmasa (yoki ketmasa) — matn.
 
         Telegram matnli xabarni rasmga aylantira olmaydi, shuning uchun rasm yangi
@@ -167,7 +168,7 @@ class BotApp:
         sender = getattr(self.tg, "send_photo", None)
         if card and sender and not as_text:
             result = sender(chat_id, card["photo"], card["caption"], self._with_row(
-                keyboard, {"text": "📝 Matn ko'rinishi", "callback_data": f"tx:{key}"}))
+                keyboard, {"text": "📝 Matn ko'rinishi", "callback_data": f"tx:{key}:{arg}"}))
             if result:
                 sizes = result.get("photo") or []
                 if sizes and sizes[-1].get("file_id"):
@@ -176,7 +177,7 @@ class BotApp:
                 return
         if card and sender:
             keyboard = self._with_row(keyboard, {"text": "🖼 Rasm ko'rinishi",
-                                                 "callback_data": f"v:{key}"})
+                                                 "callback_data": f"im:{key}:{arg}"})
         self.edit(chat_id, message_id, text, keyboard)
 
     def welcome(self, chat_id) -> None:
@@ -281,12 +282,15 @@ class BotApp:
         if key == "h2h":
             payload = h2hview.build(c, cfg)
             text = render.h2h(payload)
+            self._card(cache_key, "h2h", payload, render.h2h_caption(payload))
             # Har tur tarkibi saqlanadi — tugma bilan ochiladi
             buttons = [{"text": f"GW{gw}", "callback_data": f"hg:{gw}"}
                        for gw in render.h2h_rounds(payload)]
             keyboard = self.back(key, [buttons[i:i + 4] for i in range(0, len(buttons), 4)])
         elif key == "h2hgw":
-            text = render.h2h_round(h2hview.build(c, cfg), arg)
+            payload = h2hview.build(c, cfg)
+            text = render.h2h_round(payload, arg)
+            self._card(cache_key, "h2h_round", payload, f"<b>H2H · GW{arg}</b>", arg)
             keyboard = {"inline_keyboard": [[
                 {"text": "◀ H2H", "callback_data": "v:h2h"},
                 {"text": "◀ Menyu", "callback_data": "m"}]]}
@@ -296,7 +300,9 @@ class BotApp:
             with self._entry_lock(entry_id):
                 world = self.world(entry_id, fresh)
                 if key == "squad":
-                    text = render.squad(squadview.build(c, cfg, entry_id, world=world))
+                    payload = squadview.build(c, cfg, entry_id, world=world)
+                    text = render.squad(payload)
+                    self._card(cache_key, "squad", payload, render.squad_caption(payload))
                 elif key == "rank":
                     text = render.rank(rankview.build(c, cfg, entry_id, world=world))
                 elif key == "captain":
@@ -323,12 +329,12 @@ class BotApp:
         self.cache[cache_key] = (time.time(), text, keyboard)
         return text, keyboard
 
-    def _card(self, cache_key: tuple, name: str, payload: dict, caption: str) -> None:
+    def _card(self, cache_key: tuple, name: str, payload: dict, caption: str, *args) -> None:
         """Bo'limning rasm ko'rinishini chizib saqlaydi. Chizilmasa — bo'lim matnda qoladi."""
         self.photos.pop(cache_key, None)
         try:
             from . import cards
-            png = getattr(cards, name)(payload)
+            png = getattr(cards, name)(payload, *args)
         except Exception:
             log.exception("%s kartasi chizilmadi — matn yuboriladi", name)
             return
@@ -456,8 +462,12 @@ class BotApp:
             self.start_job(chat_id, message_id, data[2:])
         elif data.startswith("r:"):
             self.start_job(chat_id, message_id, data[2:], fresh=True)
-        elif data.startswith("tx:"):
-            self.start_job(chat_id, message_id, data[3:], as_text=True)
+        elif data.startswith(("tx:", "im:")):
+            # Rasm ↔ matn ko'rinishi: "tx:bo'lim:qo'shimcha" (liga yoki tur raqami)
+            mode, key, _, arg = data.partition(":")[0], *data[3:].partition(":")
+            if key in TITLES or key == "h2hgw":
+                self.start_job(chat_id, message_id, key, arg=int(arg) if arg.isdigit() else 0,
+                               as_text=(mode == "tx"))
         elif data.startswith("lg:") and data[3:].isdigit():
             self.users.update(chat_id, league=int(data[3:]))
             self.start_job(chat_id, message_id, "rivals", arg=int(data[3:]))
