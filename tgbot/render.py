@@ -304,11 +304,29 @@ def transfers_caption(p: dict) -> str:
     return "\n".join(lines)
 
 
+def goal_line(goal: dict | None) -> str:
+    """O'rin bo'yicha maqsad — bitta jumla (matn ko'rinishi va rasm izohi uchun)."""
+    if not goal:
+        return "O'rin bo'yicha maqsad hozircha hisoblanmadi."
+    gap = goal.get("gap") or 0
+    name = f"<b>{esc(goal['label'])}</b>"
+    if goal.get("reached"):
+        return f"Maqsad {name}: ichidasiz, zaxira {max(-gap, 0)} ochko."
+    if gap <= 0:
+        return f"Maqsad {name}: ochko bo'yicha yetib oldingiz — o'rin keyingi yangilanishda o'zgaradi."
+    per = goal.get("per_event")
+    tail = (f" Qolgan {goal['remaining']} turda turiga o'rtacha <b>+{per:.1f}</b> ochko ko'proq kerak."
+            if per else "")
+    return f"Maqsad {name}: <b>{gap}</b> ochko ortdasiz (u yerda {goal['points']} ochko).{tail}"
+
+
 def pace_caption(p: dict) -> str:
     if not p or p.get("error"):
         return ""
-    return (f"<b>Mavsum sur'ati</b> · maqsad {p['target']}\n"
-            f"Holat: <b>{esc(p['grade'])}</b> — rejadan {signed(round(p['delta']), 0)} ochko")
+    lines = ["<b>Maqsad</b>", goal_line(p.get("goal"))]
+    if (p.get("goal") or {}).get("options"):
+        lines.append("<i>Boshqa maqsad tanlash — pastdagi tugmalar.</i>")
+    return "\n".join(lines)
 
 
 def simple_caption(p: dict, title: str) -> str:
@@ -525,20 +543,28 @@ def h2h_round(p: dict, gw: int) -> str:
 
 # ------------------------------------------------------------------ sur'at
 def pace(p: dict) -> str:
-    if (bad := error(p, "Sur'at")):
+    """O'rin bo'yicha maqsad + jamoa ko'rsatkichlari. Ochko maqsadi (2810) — faqat
+    loyiha egasining jamoasida (`personal`): boshqalarga u ma'nosiz."""
+    if (bad := error(p, "Maqsad")):
         return bad
     lines = [
-        f"<b>Mavsum sur'ati</b> · maqsad {p['target']}",
-        f"<b>{p['points']}</b> / {p['target']} ochko · GW{p['played']}/{p['total_events']}",
-        f"Holat: <b>{esc(p['grade'])}</b> — rejadan {signed(round(p['delta']), 0)} ochko",
+        f"<b>Maqsad</b> · GW{p['played']}/{p['total_events']}",
+        goal_line(p.get("goal")),
         "",
-        f"Turiga o'rtacha: {p['average']:.1f} (norma {p['per_event_needed']:.1f})",
+        f"Yig'indi: <b>{p['points']}</b> ochko"
+        + (f" · umumiy o'rin {big(p['rank'])}" if p.get("rank") else ""),
+        f"Turiga o'rtacha: {p['average']:.1f}",
     ]
-    if p.get("needed_per_event") is not None:
-        lines.append(f"Qolgan {p['remaining_events']} turda kerak: {p['needed_per_event']:.1f}")
-    lines.append(f"Shu sur'atda yakun: {round(p['projected'])}")
-    if p.get("rank"):
-        lines.append(f"Umumiy o'rin: {big(p['rank'])}")
+    if p.get("personal"):
+        lines += [
+            "",
+            f"<b>Shaxsiy maqsad · {p['target']} ochko</b>",
+            f"Holat: <b>{esc(p['grade'])}</b> — rejadan {signed(round(p['delta']), 0)} ochko"
+            f" (norma {p['per_event_needed']:.1f}/tur)",
+        ]
+        if p.get("needed_per_event") is not None:
+            lines.append(f"Qolgan {p['remaining_events']} turda kerak: {p['needed_per_event']:.1f}")
+        lines.append(f"Shu sur'atda yakun: {round(p['projected'])}")
     lines += [
         "",
         f"O'rtacha menejerdan: {signed(p.get('vs_average_total', 0), 0)}"

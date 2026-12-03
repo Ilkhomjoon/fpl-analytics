@@ -608,6 +608,22 @@ Tartib bo'yicha, eng foydalisidan:
 * Sinov: `tests/test_userbot.py` (soxta Telegram). Haqiqiy Telegram bilan
   **hali sinalmagan** — birinchi ishga tushirishni egasi qiladi.
 
+### «Maqsad» — o'rin bo'yicha maqsad (ilgari «Sur'at»)
+
+2810 ochko — egasining shaxsiy maqsadi, boshqa foydalanuvchiga ma'nosiz. Shuning
+uchun botdagi bo'lim **o'rin** maqsadiga o'tkazilgan (`fplbrain/goal.py`):
+
+* Maqsad — pog'ona: top 1k … 4 mln. Tanlanmasa — hozirgi o'rindan bir pog'ona
+  yuqori; tugma bilan almashtiriladi (`gl:RANK`, `users.json` da `goal`).
+* Kerakli ochko **o'lchanadi**: umumiy jadvalda o'sha o'rindagi menejerning
+  bugungi ochkosi (bitta so'rov). Chiqadi: farq va "turiga nechta ochko ko'proq".
+  U menejer ham ochko yig'adi — raqam har tur yangilanadi, bashorat emas.
+* **2810 olib tashlanmagan**: `paceview` payloadida `personal` bayrog'i faqat
+  `cfg.entry_id` (egasining jamoasi) uchun rost — shunda bot kartada va matnda
+  qo'shimcha «Shaxsiy maqsad» panelini ko'rsatadi. Web sahifadagi «Sur'at»
+  o'zgarmagan, ustiga o'rin maqsadi qatori qo'shilgan.
+* Qilinmagan: «mini-ligada 1-o'rin» maqsadi (hozircha «Raqiblar»da ko'rinadi).
+
 ### «O'rnim» — o'ringa mos maslahat (bot uchun asosiy farqlovchi)
 
 Tamoyil: **o'rin ochkoga emas, raqiblardan farqqa bog'liq.** Hamma olgan

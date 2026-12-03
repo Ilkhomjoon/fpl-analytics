@@ -1209,88 +1209,87 @@ def chips(p: dict) -> bytes | None:
     return _png(img)
 
 
-# ---------------------------------------------------------------------- Sur'at
+# ---------------------------------------------------------------------- Maqsad
+def _goal_note(goal: dict) -> str:
+    gap = goal.get("gap") or 0
+    if goal.get("reached"):
+        return f"{goal['label']} ichidasiz · zaxira {max(-gap, 0)} ochko"
+    if gap <= 0:
+        return "ochko bo'yicha yetib oldingiz — o'rin keyingi yangilanishda o'zgaradi"
+    per = goal.get("per_event")
+    tail = f" · qolgan {goal['remaining']} turda turiga +{per:.1f} ko'proq kerak" if per else ""
+    return f"{gap} ochko ortdasiz{tail}"
+
+
 def pace(p: dict) -> bytes | None:
-    """Mavsum sur'ati: maqsadga nisbatan holat, turlar bo'yicha ochko va jamoa ko'rsatkichlari."""
+    """«Maqsad» kartasi: o'rin bo'yicha maqsad, turlar bo'yicha ochko va jamoa ko'rsatkichlari.
+
+    Loyiha egasining jamoasida (`personal`) pastda qo'shimcha panel — shaxsiy
+    ochko maqsadi (2810). Boshqa foydalanuvchilarga u ko'rsatilmaydi.
+    """
     if not p or p.get("error"):
         return None
     events = [e for e in p.get("events", []) if e.get("net") is not None]
+    goal = p.get("goal")
+    personal = bool(p.get("personal"))
     CHART = 392 if events else 0
-    height = 142 + 24 + 250 + 24 + 168 + 24 + (CHART + 24 if CHART else 0) + 168 + 70
+    OWN = 236 if personal else 0
+    height = (142 + 24 + (210 + 24 if goal else 0) + 168 + 24 + (CHART + 24 if CHART else 0)
+              + 168 + (24 + OWN if OWN else 0) + 70)
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, p, "SUR'AT", f"GW{p['played']}/{p['total_events']}"
+    y = _header(img, draw, p, "MAQSAD", f"GW{p['played']}/{p['total_events']}"
                 if p.get("played") else "") + 24
-
-    # --- asosiy panel: ochko / maqsad va o'lchagich
     x0, x1 = PAD, W - PAD
-    tile = _gradient((x1 - x0, 250), (13, 40, 64), (8, 24, 42))
-    _paste_rounded(img, tile, (x0, y), 26)
-    draw.rounded_rectangle((x0, y, x1, y + 250), 26, outline=LINE, width=2)
-    pf = _font("display", 110, 800)
-    points = str(p.get("points", 0))
-    draw.text((x0 + 32, y + 86), points, font=pf, fill=INK, anchor="lm")
-    draw.text((x0 + 32 + draw.textlength(points, font=pf) + 16, y + 104),
-              f"/ {p.get('target')} ochko", font=_font("display", 38), fill=MUTED, anchor="lm")
-    delta = round(p.get("delta") or 0)
-    draw.text((x1 - 32, y + 62), clean(p.get("grade")).upper(), font=_font("display", 34, 800),
-              fill=_signed_colour(delta) if delta else INK, anchor="rm")
-    draw.text((x1 - 32, y + 104), f"rejadan {delta:+d} ochko", font=_font("text", 25, 500),
-              fill=INK_2, anchor="rm")
-    target = max(p.get("target") or 1, 1)
-    bx0, bx1, by = x0 + 32, x1 - 32, y + 182
-    draw.rounded_rectangle((bx0, by, bx1, by + 18), 9, fill=(22, 44, 70))
-    fill_x = bx0 + (bx1 - bx0) * min(1, (p.get("points") or 0) / target)
-    draw.rounded_rectangle((bx0, by, max(fill_x, bx0 + 18), by + 18), 9, fill=NEON)
-    marks = [("reja", p.get("on_pace_points"), INK_2, by + 44)]
-    leader = p.get("leader") or {}
-    if leader.get("points"):
-        marks.append(("1-o'rin", leader["points"], (79, 140, 255), by - 26))
-    for label, value, colour, ty in marks:      # reja — pastda, yetakchi — tepada (ustma-ust tushmaydi)
-        if value is None:
-            continue
-        mx = bx0 + (bx1 - bx0) * min(1, value / target)
-        draw.rectangle((mx - 2, by - 8, mx + 2, by + 26), fill=colour)
-        text = f"{label} {round(value)}"
-        half = draw.textlength(text, font=_font("text", 21, 600)) / 2
-        draw.text((min(max(mx, bx0 + half), bx1 - half), ty), text, font=_font("text", 21, 600),
-                  fill=colour, anchor="mm")
-    y += 250 + 24
 
-    needed = p.get("needed_per_event")
+    # --- o'rin bo'yicha maqsad: mening ochkom va maqsad o'rnidagi menejerniki
+    if goal:
+        y = _score(img, draw, y, "SIZ", goal["label"], p.get("points"), goal.get("points"),
+                   _goal_note(goal)) + 24
+
+    best, worst = p.get("best") or {}, p.get("worst") or {}
+    vs = p.get("vs_average_total") or 0
     y = _tiles(img, draw, y, [
+        ("UMUMIY O'RIN", render.big(p.get("rank"))),
         ("TURIGA O'RTACHA", f"{p.get('average', 0):.1f}"),
-        ("NORMA", f"{p.get('per_event_needed', 0):.1f}"),
-        (f"QOLGAN {p.get('remaining_events', '')} TURDA KERAK", "—" if needed is None else f"{needed:.1f}"),
-        ("SHU SUR'ATDA YAKUN", str(round(p.get("projected") or 0))),
+        ("O'RTACHA MENEJERDAN", f"{vs:+d}", _signed_colour(vs)),
+        ("USTUN TURLAR", f"{p.get('beat_average', 0)}/{p.get('played', 0)}"),
     ]) + 24
 
-    # --- turlar bo'yicha ochko: bitta qator ustunlar, norma — punktir chiziq
+    # --- turlar bo'yicha ochko: bitta qator ustunlar; oq chiziqcha — o'sha turdagi FPL o'rtachasi
     if events:
         cy = _card(draw, (x0, y, x1, y + CHART), "TURLAR BO'YICHA OCHKO",
-                   note="hit ayirilgan")
-        norm = p.get("per_event_needed") or 0
-        top_v = max([e["net"] for e in events] + [norm, 1]) * 1.12
+                   note="oq chiziqcha — FPL o'rtachasi")
+        norm = (p.get("per_event_needed") or 0) if personal else 0
+        top_v = max([e["net"] for e in events] + [e.get("average") or 0 for e in events]
+                    + [norm, 1]) * 1.12
         px0, px1 = x0 + 34, x1 - 34
         base, plot_top = y + CHART - 58, cy + 26
         scale = (base - plot_top) / top_v
         step = (px1 - px0) / len(events)
         bar_w = max(8, min(46, step - 6))
-        best = max(events, key=lambda e: e["net"])["event"]
-        worst = min(events, key=lambda e: e["net"])["event"]
-        ny = base - norm * scale
-        for dx in range(int(px0), int(px1), 16):            # punktir — ma'lumotdan orqada turadi
-            draw.line((dx, ny, min(dx + 8, px1), ny), fill=(96, 118, 148), width=2)
-        draw.text((px1, ny - 14), f"norma {norm:.0f}", font=_font("text", 20, 600), fill=MUTED,
-                  anchor="rm")
+        hi = max(events, key=lambda e: e["net"])["event"]
+        lo = min(events, key=lambda e: e["net"])["event"]
+        if norm:
+            ny = base - norm * scale
+            for dx in range(int(px0), int(px1), 16):        # punktir — ma'lumotdan orqada turadi
+                draw.line((dx, ny, min(dx + 8, px1), ny), fill=(96, 118, 148), width=2)
+            draw.text((px1, ny - 14), f"norma {norm:.0f}", font=_font("text", 20, 600), fill=MUTED,
+                      anchor="rm")
         every = 1 if len(events) <= 14 else 2 if len(events) <= 26 else 3
         for i, e in enumerate(events):
             cx = px0 + step * (i + .5)
             h = max(4, e["net"] * scale)
             draw.rounded_rectangle((cx - bar_w / 2, base - h, cx + bar_w / 2, base), 4, fill=NEON)
             draw.rectangle((cx - bar_w / 2, base - min(h, 5), cx + bar_w / 2, base), fill=NEON)
-            if e["event"] in (best, worst) or i == len(events) - 1:
-                draw.text((cx, base - h - 16), str(e["net"]), font=_font("display", 26, 800),
+            if e.get("average"):
+                ay = base - e["average"] * scale
+                draw.rectangle((cx - bar_w / 2 - 5, ay - 2, cx + bar_w / 2 + 5, ay + 2), fill=INK,
+                               outline=NAVY)
+            if e["event"] in (hi, lo) or i == len(events) - 1:
+                # Raqam ustun va o'rtacha chiziqchasidan yuqorida turadi — ustma-ust tushmaydi
+                top = max(h, (e.get("average") or 0) * scale + 4)
+                draw.text((cx, base - top - 16), str(e["net"]), font=_font("display", 26, 800),
                           fill=INK, anchor="mm")
             if i % every == 0 or i == len(events) - 1:
                 draw.text((cx, base + 22), str(e["event"]), font=_font("text", 20, 600),
@@ -1298,16 +1297,46 @@ def pace(p: dict) -> bytes | None:
         draw.line((px0, base, px1, base), fill=LINE, width=2)
         y += CHART + 24
 
-    vs = p.get("vs_average_total") or 0
     y = _tiles(img, draw, y, [
-        ("O'RTACHA MENEJERDAN", f"{vs:+d}", _signed_colour(vs)),
-        ("USTUN TURLAR", f"{p.get('beat_average', 0)}/{p.get('played', 0)}"),
         ("HITGA KETDI", f"-{p.get('hits_paid', 0)}" if p.get("hits_paid") else "0"),
         ("ZAXIRADA QOLDI", str(p.get("bench_lost", 0))),
+        ("ENG YAXSHI TUR", f"{best.get('net', '—')}"),
+        ("ENG YOMON TUR", f"{worst.get('net', '—')}"),
     ])
 
-    note = f"Maqsad {p.get('target')} ochko"
-    if p.get("rank"):
-        note += f" · umumiy o'rin {render.big(p['rank'])}"
-    _footer(draw, y + 38, note)
+    # --- shaxsiy ochko maqsadi (faqat loyiha egasining jamoasida)
+    if personal:
+        y += 24
+        cy = _card(draw, (x0, y, x1, y + OWN), f"SHAXSIY MAQSAD · {p.get('target')} OCHKO",
+                   note=clean(p.get("grade")))
+        delta = round(p.get("delta") or 0)
+        needed = p.get("needed_per_event")
+        line = (f"{p.get('points')} / {p.get('target')} · rejadan {delta:+d} · shu sur'atda yakun "
+                f"{round(p.get('projected') or 0)}"
+                + (f" · turiga {needed:.1f} kerak" if needed is not None else ""))
+        lf = _font("text", 25, 600)
+        draw.text((x0 + 28, cy + 16), fit(draw, line, lf, x1 - x0 - 56), font=lf, fill=INK_2,
+                  anchor="lm")
+        target = max(p.get("target") or 1, 1)
+        bx0, bx1, by = x0 + 28, x1 - 28, cy + 82
+        draw.rounded_rectangle((bx0, by, bx1, by + 18), 9, fill=(22, 44, 70))
+        fill_x = bx0 + (bx1 - bx0) * min(1, (p.get("points") or 0) / target)
+        draw.rounded_rectangle((bx0, by, max(fill_x, bx0 + 18), by + 18), 9, fill=NEON)
+        marks = [("reja", p.get("on_pace_points"), INK_2, by + 44)]
+        leader = p.get("leader") or {}
+        if leader.get("points"):
+            marks.append(("1-o'rin", leader["points"], (79, 140, 255), by - 26))
+        for text_label, value, colour, ty in marks:      # reja — pastda, yetakchi — tepada
+            if value is None:
+                continue
+            mx = bx0 + (bx1 - bx0) * min(1, value / target)
+            draw.rectangle((mx - 2, by - 8, mx + 2, by + 26), fill=colour)
+            text = f"{text_label} {round(value)}"
+            half = draw.textlength(text, font=_font("text", 21, 600)) / 2
+            draw.text((min(max(mx, bx0 + half), bx1 - half), ty), text,
+                      font=_font("text", 21, 600), fill=colour, anchor="mm")
+        y += OWN
+
+    _footer(draw, y + 38, "Maqsad o'rnidagi ochko har tur yangilanadi" if goal
+            else "Ochkolar hit ayirilgan holda")
     return _png(img)

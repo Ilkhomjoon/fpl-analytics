@@ -54,7 +54,7 @@ SECTIONS = [
     ("rivals", "🏆 Raqiblar", True),
     ("draft", "➕ Jamoa tuzish", False),
     ("h2h", "⚔️ H2H", False),
-    ("pace", "📈 Sur'at", True),
+    ("pace", "🏁 Maqsad", True),
 ]
 TITLES = {key: title for key, title, _ in SECTIONS}
 ENTRY_URL = re.compile(r"entry/(\d+)")
@@ -251,7 +251,7 @@ class BotApp:
         manager = " ".join(x for x in (entry.get("player_first_name"),
                                        entry.get("player_last_name")) if x)
         self.users.update(chat_id, entry_id=entry_id, team=entry.get("name", ""),
-                          manager=manager, league=0, awaiting=False)
+                          manager=manager, league=0, goal=0, awaiting=False)
         text, keyboard = self.menu(chat_id)
         self.send(chat_id, f"Ulandi: <b>{render.esc(entry.get('name', ''))}</b>"
                            f"{' — ' + render.esc(manager) if manager else ''}.\n\n{text}", keyboard)
@@ -324,9 +324,14 @@ class BotApp:
                     text = render.chips(payload)
                     self._card(cache_key, "chips", payload, render.simple_caption(payload, "Chiplar"))
                 elif key == "pace":
-                    payload = paceview.build(c, cfg, entry_id)
+                    payload = paceview.build(c, cfg, entry_id, arg or user.get("goal") or None)
                     text = render.pace(payload)
                     self._card(cache_key, "pace", payload, render.pace_caption(payload))
+                    # Maqsadni almashtirish: boshqa pog'onalar tugma bilan
+                    goal = payload.get("goal") or {}
+                    buttons = [{"text": f"🎯 {o['label']}", "callback_data": f"gl:{o['rank']}"}
+                               for o in goal.get("options", []) if o["rank"] != goal.get("rank")]
+                    keyboard = self.back(key, [buttons[i:i + 2] for i in range(0, len(buttons), 2)])
                 elif key == "rivals":
                     payload = rivalsview.build(c, cfg, entry_id, arg or user.get("league") or None,
                                                world=world)
@@ -383,6 +388,8 @@ class BotApp:
         user = self.users.get(chat_id)
         if key == "rivals" and not arg:            # tanlangan liga — kesh kaliti bir xil bo'lsin
             arg = int(user.get("league") or 0)
+        if key == "pace" and not arg:              # tanlangan maqsad (0 — avtomatik pog'ona)
+            arg = int(user.get("goal") or 0)
         needs = key not in ("h2h", "draft", "h2hgw")
         if needs and not user.get("entry_id"):
             self.edit(chat_id, message_id, WELCOME, self.back())
@@ -491,6 +498,9 @@ class BotApp:
         elif data.startswith("lg:") and data[3:].isdigit():
             self.users.update(chat_id, league=int(data[3:]))
             self.start_job(chat_id, message_id, "rivals", arg=int(data[3:]))
+        elif data.startswith("gl:") and data[3:].isdigit():
+            self.users.update(chat_id, goal=int(data[3:]))
+            self.start_job(chat_id, message_id, "pace", arg=int(data[3:]))
         elif data.startswith("du:") and data[3:].isdigit():
             self.start_job(chat_id, message_id, "duel", arg=int(data[3:]))
         elif data.startswith("hg:") and data[3:].isdigit():

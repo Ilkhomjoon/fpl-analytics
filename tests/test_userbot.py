@@ -343,7 +343,7 @@ def test_karta_chizilmasa_bolim_yiqilmaydi(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("data, word", [
     ("v:squad", "Jamoam"), ("v:h2h", "H2H"), ("v:captain", "Kapitan"), ("v:draft", "jamoa"),
-    ("v:rank", "rnim"), ("v:transfers", "Transferlar"), ("v:chips", "Chiplar"), ("v:pace", "sur"),
+    ("v:rank", "rnim"), ("v:transfers", "Transferlar"), ("v:chips", "Chiplar"), ("v:pace", "Maqsad"),
 ])
 def test_jamoam_va_h2h_ham_rasm_bolib_ketadi(tmp_path, data, word):
     bot = _bot_with(CardTelegram(), tmp_path)
@@ -407,6 +407,26 @@ def test_shaxsiy_kartaga_jamoa_nomi_yoziladi(tmp_path, monkeypatch):
     press(bot, "v:squad")
     press(bot, "v:h2h")
     assert team and seen == {"squad": team, "h2h": None}
+
+
+def test_maqsad_tugmasi_saqlanadi_va_shaxsiy_maqsad_faqat_egasida(bot):
+    """O'rin maqsadi hammaga; 2810 (ochko maqsadi) — faqat loyiha egasining jamoasida."""
+    say(bot, "34191")
+    press(bot, "v:pace")
+    text = bot.tg.last_text
+    assert "Maqsad" in text and "Top" in text and "Shaxsiy maqsad" not in text
+    goals = [d for d in _buttons(bot.tg.edits[-1]["keyboard"]) if d.startswith("gl:")]
+    assert goals, "boshqa pog'onalar tugmasi bo'lishi kerak"
+    press(bot, goals[0])
+    assert bot.users.get(CHAT)["goal"] == int(goals[0][3:])
+    assert html_ok(bot.tg.last_text)
+    # Egasi: o'sha bo'lim + shaxsiy maqsad
+    bot.cfg.entry_id = 34191
+    press(bot, "r:pace")
+    assert "Shaxsiy maqsad" in bot.tg.last_text and str(bot.cfg.season_target) in bot.tg.last_text
+    # Jamoa almashsa, eski maqsad qolmaydi
+    say(bot, "/id 715763")
+    assert bot.users.get(CHAT)["goal"] == 0
 
 
 def test_notanish_bolimga_korinish_tugmasi_etiborsiz(tmp_path):

@@ -281,3 +281,56 @@ def test_yetakchi_yoq_bolsa_olchagich_baribir_chiziladi():
     assert payload["leader_total_gap"] is None
     assert payload["points"] > 0            # asosiy qism baribir ishlaydi
     assert payload["progress"] > 0
+
+
+# ------------------------------------------------------------ o'rin maqsadi
+class Ladder:
+    """Umumiy jadval: o'rin qancha yuqori bo'lsa, ochko shuncha ko'p (har 10 000 o'ringa 1 ochko)."""
+
+    def league_page_for_rank(self, league_id, rank):
+        return {"standings": {"results": [
+            {"rank": rank + i, "total": 1000 - (rank + i) // 10_000} for i in range(3)]}}
+
+
+def test_maqsad_bir_pogona_yuqori_va_tanlov_royxati():
+    from fplbrain import goal
+    assert goal.default_target(2_911_079) == 2_000_000
+    assert goal.default_target(150_000) == 100_000
+    assert goal.default_target(500) == 1_000              # eng yuqori pog'ona ichida — uni saqlash
+    assert goal.options(2_911_079) == [2_000_000, 1_000_000, 500_000, 250_000]
+    assert goal.label(2_000_000) == "Top 2 mln" and goal.label(10_000) == "Top 10k"
+
+
+def test_maqsad_farqi_va_turiga_kerakli_ustunlik():
+    from fplbrain import goal
+    g = goal.build(Ladder(), rank=2_911_079, points=725, remaining=25)
+    assert g["rank"] == 2_000_000 and g["auto"] and not g["reached"]
+    assert g["points"] == 800 and g["gap"] == 75 and g["per_event"] == 3.0
+    chosen = goal.build(Ladder(), rank=2_911_079, points=725, remaining=25, target=100_000)
+    assert chosen["rank"] == 100_000 and not chosen["auto"] and chosen["gap"] == 990 - 725
+
+
+def test_maqsad_orindan_pastda_bolsa_avtomatik_va_xato_yiqitmaydi():
+    from fplbrain import goal
+    # Menejer allaqachon top 100k da — "top 1 mln" maqsad emas
+    g = goal.build(Ladder(), rank=80_000, points=995, remaining=10, target=1_000_000)
+    assert g["rank"] == 50_000 and g["auto"]
+    inside = goal.build(Ladder(), rank=600, points=1005, remaining=10)
+    assert inside["rank"] == 1_000 and inside["reached"] and inside["gap"] < 0
+
+    class Broken:
+        def league_page_for_rank(self, league_id, rank):
+            raise RuntimeError("503")
+    assert goal.build(Broken(), rank=80_000, points=995, remaining=10) is None
+    assert goal.build(Ladder(), rank=None, points=0, remaining=10) is None
+
+
+def test_sahifa_maqsadni_va_shaxsiy_bayroqni_beradi():
+    from web import paceview
+    from fplbrain.config import Config
+    from fplbrain.demo import FakeClient
+    cfg = Config()
+    payload = paceview.build(FakeClient(played=4), cfg, 1)
+    assert payload["goal"]["label"].startswith("Top") and payload["personal"] is False
+    cfg.entry_id = 1
+    assert paceview.build(FakeClient(played=4), cfg, 1)["personal"] is True

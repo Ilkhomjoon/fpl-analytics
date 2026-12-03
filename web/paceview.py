@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 
+from fplbrain import goal as goal_mod
 from fplbrain import pace as pace_mod
 
 log = logging.getLogger(__name__)
@@ -40,7 +41,13 @@ def _event_row(e) -> dict:
     }
 
 
-def build(client, cfg, entry_id: int) -> dict:
+def build(client, cfg, entry_id: int, goal_rank: int | None = None) -> dict:
+    """`goal_rank` — menejer tanlagan o'rin maqsadi (yo'q bo'lsa avtomatik pog'ona).
+
+    Ochko maqsadi (`season_target`, 2810) — loyiha egasining shaxsiy maqsadi:
+    payloadda doim bor, lekin `personal` bayrog'i faqat `cfg.entry_id` uchun
+    rost — bot boshqa foydalanuvchilarga uni ko'rsatmaydi.
+    """
     history = client.entry_history(entry_id)
     try:
         bootstrap = client.bootstrap()
@@ -59,8 +66,15 @@ def build(client, cfg, entry_id: int) -> dict:
 
     needed = p.needed_per_event
     best, worst = p.best, p.worst
+    try:
+        goal = goal_mod.build(client, p.rank, p.points, p.remaining_events, goal_rank)
+    except Exception as exc:                 # maqsad bo'lmasa ham bo'lim ishlaydi
+        log.warning("o'rin maqsadi hisoblanmadi: %s", exc)
+        goal = None
     return {
         "entry_id": entry_id,
+        "goal": goal,
+        "personal": bool(entry_id and entry_id == getattr(cfg, "entry_id", None)),
         "target": target,
         "points": p.points,
         "played": p.played,

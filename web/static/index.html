@@ -2265,8 +2265,17 @@ function renderPace(){
         ochko ${p.leader_total_gap >= 0 ? "oldindasiz" : "ortdasiz"}; u shu sur'atda mavsumni
         <b>${Math.round(p.leader.projected)}</b> ochko bilan tugatadi.</p>` : "";
   const vsAvg = p.vs_average_total;
+  // O'rin bo'yicha maqsad (botdagi «Maqsad» bilan bir xil hisob): maqsad
+  // o'rnidagi menejerning bugungi ochkosiga nisbatan farq.
+  const g = p.goal;
+  const goalNote = !g ? "" : `<div class="banner info">${ICON.rank}<div><b>${esc(g.label)}</b> — ${
+    g.reached ? `ichidasiz, zaxira ${Math.max(-g.gap, 0)} ochko.`
+    : g.gap <= 0 ? "ochko bo'yicha yetib oldingiz."
+    : `<b>${g.gap}</b> ochko ortdasiz (u yerda ${g.points} ochko)` +
+      (g.per_event ? `; qolgan ${g.remaining} turda turiga o'rtacha <b>+${g.per_event.toFixed(1)}</b> ko'proq kerak.` : ".")
+  }</div></div>`;
 
-  $("v-pace").innerHTML = `
+  $("v-pace").innerHTML = `${goalNote}
     <div class="card"><div class="card-b" style="padding-top:20px">
       <div style="display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap">
         <div class="hero-n">${p.points} <small>/ ${p.target} ochko · GW${p.played}/${p.total_events}</small></div>
