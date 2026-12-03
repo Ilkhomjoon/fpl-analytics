@@ -278,6 +278,28 @@ def h2h_caption(p: dict) -> str:
             "<i>Tur tugmasini bosing — o'sha turning ikkala tarkibi.</i>")
 
 
+def captain_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    # Matn tegdan tashqarida kesiladi (izoh chegarasi 1024) — teg yarmida qolmaydi
+    return (f"<b>Kapitan · GW{p['event']}</b>\n"
+            f"Strategiya: <b>{esc(p['strategy_name'])}</b> — {esc(p['reason'][:700])}")
+
+
+def duel_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    return f"<b>Siz va {esc(p['rival']['name'])}</b>\n{esc(p['verdict'][:800])}"
+
+
+def draft_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    return (f"<b>Noldan tuzilgan jamoa · GW{p['event']}</b>\n"
+            f"Kutilayotgan ochko: <b>{ev0(p['expected_points'])}</b>"
+            f" · kapitan <b>{esc(p['captain'])}</b>")
+
+
 def rivals_caption(p: dict) -> str:
     """Rasm (karta) ostidagi qisqa izoh — tafsilot rasmning o'zida."""
     if not p or p.get("error"):

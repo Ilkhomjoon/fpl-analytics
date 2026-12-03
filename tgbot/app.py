@@ -295,7 +295,9 @@ class BotApp:
                 {"text": "◀ H2H", "callback_data": "v:h2h"},
                 {"text": "◀ Menyu", "callback_data": "m"}]]}
         elif key == "draft":
-            text = render.draft(draftview.build(c, cfg, entry_id or 1))
+            payload = draftview.build(c, cfg, entry_id or 1)
+            text = render.draft(payload)
+            self._card(cache_key, "draft", payload, render.draft_caption(payload))
         else:
             with self._entry_lock(entry_id):
                 world = self.world(entry_id, fresh)
@@ -306,7 +308,9 @@ class BotApp:
                 elif key == "rank":
                     text = render.rank(rankview.build(c, cfg, entry_id, world=world))
                 elif key == "captain":
-                    text = render.captain(captainview.build(c, cfg, entry_id, world=world))
+                    payload = captainview.build(c, cfg, entry_id, world=world)
+                    text = render.captain(payload)
+                    self._card(cache_key, "captain", payload, render.captain_caption(payload))
                 elif key == "transfers":
                     text = render.transfers(transferview.build(c, cfg, entry_id, world=world))
                 elif key == "chips":
@@ -320,7 +324,9 @@ class BotApp:
                     keyboard = self.back(key, self._rival_buttons(payload))
                     self._card(cache_key, "rivals", payload, render.rivals_caption(payload))
                 elif key == "duel":
-                    text = render.duel(rivalsview.duel(c, cfg, entry_id, arg, world=world))
+                    payload = rivalsview.duel(c, cfg, entry_id, arg, world=world)
+                    text = render.duel(payload)
+                    self._card(cache_key, "duel", payload, render.duel_caption(payload))
                     keyboard = {"inline_keyboard": [[
                         {"text": "◀ Raqiblar", "callback_data": "v:rivals"},
                         {"text": "◀ Menyu", "callback_data": "m"}]]}
@@ -465,7 +471,7 @@ class BotApp:
         elif data.startswith(("tx:", "im:")):
             # Rasm ↔ matn ko'rinishi: "tx:bo'lim:qo'shimcha" (liga yoki tur raqami)
             mode, key, _, arg = data.partition(":")[0], *data[3:].partition(":")
-            if key in TITLES or key == "h2hgw":
+            if key in TITLES or key in ("h2hgw", "duel"):
                 self.start_job(chat_id, message_id, key, arg=int(arg) if arg.isdigit() else 0,
                                as_text=(mode == "tx"))
         elif data.startswith("lg:") and data[3:].isdigit():

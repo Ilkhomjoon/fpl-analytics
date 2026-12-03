@@ -159,7 +159,11 @@ def _kpi(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, 
         draw.rounded_rectangle(box, 22, fill=PANEL, outline=LINE, width=2)
         draw.line((x0 + 22, y0 + 1, x0 + (x1 - x0) * 0.55, y0 + 1), fill=(0, 118, 56), width=3)
         label_fill = MUTED
-    draw.text((x0 + 22, y0 + 36), label, font=_font("display", 25), fill=label_fill, anchor="lm")
+    lf = _font("display", 25)
+    if draw.textlength(label, font=lf) > x1 - x0 - 40:      # uzun yorliq — kichikroq shrift
+        lf = _font("display", 21)
+    draw.text((x0 + 22, y0 + 36), fit(draw, label, lf, x1 - x0 - 40), font=lf, fill=label_fill,
+              anchor="lm")
     if value == "—":                               # ma'lumot yo'q — ko'zga tashlanmasin
         draw.text((x0 + 22, y1 - 54), "yo'q", font=_font("display", 44), anchor="lm",
                   fill=label_fill)
@@ -383,8 +387,11 @@ def _player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dic
     draw.rounded_rectangle((cx - half, top + 38, cx + half, top + 68), 8, fill=plate)
     draw.rectangle((cx - half, top + 38, cx + half, top + 48), fill=plate)
     ff = _font("text", 21, 700)
-    draw.text((cx, top + 53), fit(draw, clean(fx.get("opponent") or "o'yin yo'q"), ff, cell - 10),
-              font=ff, fill=ink, anchor="mm")
+    if "fixture" in r:
+        under = clean(fx.get("opponent") or "o'yin yo'q")
+    else:
+        under = f"{r.get('price', 0):.1f}m · {clean(r.get('team_short') or '')}"
+    draw.text((cx, top + 53), fit(draw, under, ff, cell - 10), font=ff, fill=ink, anchor="mm")
 
 
 def _row(img, draw, players: list[dict], y: int, x0: int, x1: int, captain: str = "") -> None:
@@ -392,16 +399,15 @@ def _row(img, draw, players: list[dict], y: int, x0: int, x1: int, captain: str 
     n = len(players)
     if not n:
         return
-    cell = min(170, (x1 - x0 - (n - 1) * 14) // n)
+    cell = min(204, (x1 - x0 - (n - 1) * 14) // n)
     step = (x1 - x0) / n
     for i, r in enumerate(players):
         _player(img, draw, int(x0 + step * (i + .5)), y, r, cell, captain)
 
 
-def squad(p: dict) -> bytes | None:
-    """«Jamoam» kartasi: maydonda tavsiya etilgan 11 lik, pastda zaxira."""
-    if not p or p.get("error"):
-        return None
+def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note: str,
+                 note: str) -> bytes:
+    """Maydon + zaxira ko'rinishidagi karta — «Jamoam» va «Jamoa tuzish» uchun umumiy."""
     xi = [r for r in p["players"] if r["in_xi"]]
     bench = [r for r in p["players"] if not r["in_xi"]]
     lines = [[r for r in xi if r["pos"] == pos] for pos in (1, 2, 3, 4)]
@@ -414,17 +420,7 @@ def squad(p: dict) -> bytes | None:
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
 
-    y = _header(img, draw, "JAMOAM", f"GW{p['event']}" if p.get("event") else "") + 24
-
-    ft = "∞" if p.get("unlimited_transfers") else str(p.get("free_transfers", "?"))
-    if not p.get("authenticated") and not p.get("unlimited_transfers"):
-        ft += "?"                                   # loginsiz — taxminiy
-    tiles = [
-        ("KUTILAYOTGAN OCHKO", render.ev0(p.get("xi_ev_captain") or p.get("xi_ev"))),
-        ("SXEMA", str(p.get("formation") or "—")),
-        ("BANK", f"{p.get('bank', 0):.1f}m"),
-        ("TEKIN TRANSFER", ft),
-    ]
+    y = _header(img, draw, section, f"GW{p['event']}" if p.get("event") else "") + 24
     tw = (W - 2 * PAD - 3 * 16) // 4
     for i, (label, value) in enumerate(tiles):
         x0 = PAD + i * (tw + 16)
@@ -452,16 +448,45 @@ def squad(p: dict) -> bytes | None:
     # --- zaxira skameykasi
     draw.rounded_rectangle((x0, y, x1, y + bench_h), 24, fill=PANEL, outline=LINE, width=2)
     draw.text((x0 + 28, y + 34), "ZAXIRA", font=_font("display", 28), fill=MUTED, anchor="lm")
-    total = f"butun tarkib {render.ev0(p.get('squad_ev'))}"
-    draw.text((x1 - 28, y + 34), total, font=_font("text", 23, 500), fill=MUTED, anchor="rm")
+    draw.text((x1 - 28, y + 34), bench_note, font=_font("text", 23, 500), fill=MUTED, anchor="rm")
     _row(img, draw, bench, y + 62, x0 + 110, x1 - 110)
     y += bench_h
 
+    _footer(draw, y + 38, note)
+    return _png(img)
+
+
+def squad(p: dict) -> bytes | None:
+    """«Jamoam» kartasi: maydonda tavsiya etilgan 11 lik, pastda zaxira."""
+    if not p or p.get("error"):
+        return None
+    ft = "∞" if p.get("unlimited_transfers") else str(p.get("free_transfers", "?"))
+    if not p.get("authenticated") and not p.get("unlimited_transfers"):
+        ft += "?"                                   # loginsiz — taxminiy
+    tiles = [
+        ("KUTILAYOTGAN OCHKO", render.ev0(p.get("xi_ev_captain") or p.get("xi_ev"))),
+        ("SXEMA", str(p.get("formation") or "—")),
+        ("BANK", f"{p.get('bank', 0):.1f}m"),
+        ("TEKIN TRANSFER", ft),
+    ]
     note = "Raqam — kutilayotgan ochko"
     if not p.get("authenticated"):
         note += " · tarkib oxirgi deadline holatida"
-    _footer(draw, y + 38, note)
-    return _png(img)
+    return _lineup_card(p, "JAMOAM", tiles, f"butun tarkib {render.ev0(p.get('squad_ev'))}", note)
+
+
+def draft(p: dict) -> bytes | None:
+    """«Jamoa tuzish» kartasi: noldan tuzilgan 15 lik (o'yinchi ostida narxi va klubi)."""
+    if not p or p.get("error"):
+        return None
+    tiles = [
+        ("KUTILAYOTGAN OCHKO", render.ev0(p.get("expected_points"))),
+        ("SXEMA", str(p.get("formation") or "—")),
+        ("SARFLANDI", f"{p.get('cost', 0):.1f}m"),
+        ("QOLDI", f"{p.get('bank', 0):.1f}m"),
+    ]
+    return _lineup_card(p, "JAMOA TUZISH", tiles, f"byudjet {p.get('budget', 100):.0f}m",
+                        "Raqam — kutilayotgan ochko · ostida narx va klub")
 
 
 # ------------------------------------------------------------------------- H2H
@@ -480,8 +505,15 @@ def _score(img, draw, y: int, left: str, right: str, a, b, note: str, height: in
               fill=NEON if lead_a else INK, anchor="rm")
     draw.text((mid + 44, cy), "—" if b is None else str(b), font=big_f,
               fill=NEON if lead_b else INK, anchor="lm")
-    draw.text((x0 + 36, cy), left, font=lab, fill=NEON if lead_a else INK_2, anchor="lm")
-    draw.text((x1 - 36, cy), right, font=lab, fill=NEON if lead_b else INK_2, anchor="rm")
+    wa = draw.textlength("—" if a is None else str(a), font=big_f)
+    wb = draw.textlength("—" if b is None else str(b), font=big_f)
+    for text, x, anchor, lead, room in (
+            (left, x0 + 36, "lm", lead_a, mid - 44 - wa - 24 - (x0 + 36)),
+            (right, x1 - 36, "rm", lead_b, (x1 - 36) - (mid + 44 + wb + 24))):
+        text = clean(text)
+        f = name_font(text, 36, 700)
+        draw.text((x, cy), fit(draw, text.upper() if f.path.endswith("Bold.ttf") else text, f, room),
+                  font=f, fill=NEON if lead else INK_2, anchor=anchor)
     draw.text((mid, y + height - 34), note, font=_font("text", 24, 500), fill=MUTED, anchor="mm")
     return y + height
 
@@ -634,4 +666,228 @@ def h2h_round(p: dict, gw: int) -> bytes | None:
     if row.get("model_rank"):
         note = f"O'nta ekspert tarkibi orasida model {row['model_rank']}/{row['field']}-o'rinda"
     _footer(draw, y + 38, note)
+    return _png(img)
+
+
+# --------------------------------------------------------------------- Kapitan
+def _pick(img, draw, box, label: str, o: dict, hero: bool) -> None:
+    """Tavsiya etilgan kapitan paneli: ism, raqib va uchta raqam."""
+    x0, y0, x1, y1 = box
+    if hero:
+        tile = _gradient((x1 - x0, y1 - y0), (9, 70, 52), (10, 30, 48), horizontal=True)
+        _paste_rounded(img, tile, (x0, y0), 24)
+        draw.rounded_rectangle(box, 24, outline=(0, 150, 70), width=2)
+    else:
+        draw.rounded_rectangle(box, 24, fill=PANEL, outline=LINE, width=2)
+    draw.text((x0 + 28, y0 + 38), label, font=_font("display", 26), fill=NEON if hero else MUTED,
+              anchor="lm")
+    name = clean(o.get("name"))
+    nf = name_font(name, 70, 800)
+    draw.text((x0 + 28, y0 + 104), fit(draw, name.upper() if nf.path.endswith("Bold.ttf") else name,
+                                        nf, x1 - x0 - 56), font=nf, fill=INK, anchor="lm")
+    px = _pill(draw, x0 + 28, y0 + 164, o.get("pos_short", "?"),
+               POS_COLOUR.get(o.get("pos_short"), MUTED))
+    draw.text((px + 14, y0 + 164), clean(f"{o.get('team', '')} · {o.get('opponent', '')}"),
+              font=_font("text", 26, 600), fill=INK_2, anchor="lm")
+    stats = ((render.ev0(o.get("ev")), "kutilayotgan"), (f"{o.get('p10', 0):.0f}%", "10+ ochko"),
+             (f"{o.get('eo', 0):.0f}%", "raqiblarda"))
+    step = (x1 - x0 - 56) / len(stats)
+    for i, (value, caption) in enumerate(stats):
+        sx = x0 + 28 + i * step
+        draw.text((sx, y0 + 236), value, font=_font("display", 58, 800), fill=INK, anchor="lm")
+        draw.text((sx, y0 + 282), caption, font=_font("text", 22, 500), fill=MUTED, anchor="lm")
+
+
+def captain(p: dict) -> bytes | None:
+    """Kapitan kartasi: tavsiya (xavfsiz / tavakkal) va barcha variantlar jadvali."""
+    if not p or p.get("error") or not p.get("options"):
+        return None
+    safe, bold = p.get("safe"), p.get("bold")
+    options = p["options"][:8]
+    picks = [x for x in (safe, bold) if x]
+    same = len(picks) == 2 and safe["element"] == bold["element"]
+    if same or len(picks) == 1:
+        panels = [("IKKALA YONDASHUVDA HAM" if same else "TAVSIYA", picks[0], True)]
+    else:
+        panels = [("XAVFSIZ TANLOV", safe, True), ("TAVAKKAL TANLOV", bold, False)]
+
+    ROW, PICK_H = 78, 316
+    table_h = 78 + 40 + len(options) * ROW + 14
+    height = 142 + 24 + (PICK_H + 24 if panels else 0) + table_h + 70
+    img = _canvas(height)
+    draw = ImageDraw.Draw(img, "RGBA")
+    y = _header(img, draw, "KAPITAN", f"GW{p['event']}" if p.get("event") else "") + 24
+
+    if panels:
+        pw = (W - 2 * PAD - (len(panels) - 1) * 20) // len(panels)
+        for i, (label, o, hero) in enumerate(panels):
+            x0 = PAD + i * (pw + 20)
+            _pick(img, draw, (x0, y, x0 + pw, y + PICK_H), label, o, hero)
+        y += PICK_H + 24
+
+    x0, x1 = PAD, W - PAD
+    cy = _card(draw, (x0, y, x1, y + table_h), "VARIANTLAR",
+               note=f"strategiya: {clean(p.get('strategy_name'))}")
+    c_ev, c_p10, c_eo = x1 - 330, x1 - 180, x1 - 30
+    hf = _font("display", 23)
+    draw.text((x0 + 104, cy + 14), "O'YINCHI", font=hf, fill=MUTED, anchor="lm")
+    for x, label in ((c_ev, "EV"), (c_p10, "10+"), (c_eo, "RAQIBLARDA")):
+        draw.text((x, cy + 14), label, font=hf, fill=MUTED, anchor="rm")
+    cy += 40
+    num = _font("display", 38, 800)
+    chosen = {x["element"] for x in picks}
+    for i, o in enumerate(options):
+        top = cy + i * ROW
+        if o["element"] in chosen:
+            draw.rectangle((x0 + 2, top, x1 - 2, top + ROW), fill=(8, 58, 44))
+            draw.rectangle((x0 + 2, top, x0 + 8, top + ROW), fill=NEON)
+        elif i % 2 == 0:
+            draw.rectangle((x0 + 2, top, x1 - 2, top + ROW), fill=ROW_ALT)
+        _pill(draw, x0 + 24, top + 26, o.get("pos_short", "?"),
+              POS_COLOUR.get(o.get("pos_short"), MUTED))
+        name = clean(o.get("name"))
+        nf = name_font(name, 34, 700)
+        room = c_ev - 110 - (x0 + 104)
+        shown = fit(draw, name, nf, room - 130)
+        draw.text((x0 + 104, top + 26), shown, font=nf, fill=INK, anchor="lm")
+        draw.text((x0 + 104 + draw.textlength(shown, font=nf) + 14, top + 28),
+                  clean(o.get("opponent")), font=_font("text", 24, 600), fill=MUTED, anchor="lm")
+        vf = _font("text", 21, 500)
+        draw.text((x0 + 104, top + 58), fit(draw, clean(o.get("verdict")), vf, room), font=vf,
+                  fill=MUTED, anchor="lm")
+        mid = top + ROW / 2
+        draw.text((c_ev, mid), render.ev0(o.get("ev")), font=num, fill=INK, anchor="rm")
+        p10 = o.get("p10", 0)
+        draw.text((c_p10, mid), f"{p10:.0f}%", font=num,
+                  fill=NEON if p10 >= 15 else INK_2, anchor="rm")
+        draw.text((c_eo, mid), f"{o.get('eo', 0):.0f}%", font=num, fill=INK_2, anchor="rm")
+    y += table_h
+
+    note = "10+ — ikki xonali ochko ehtimoli"
+    if p.get("field_sample"):
+        note += f" · raqiblar: {clean(p.get('field_label'))}, {p['field_sample']} ta jamoa"
+    _footer(draw, y + 38, note)
+    return _png(img)
+
+
+# --------------------------------------------------------------- Yakkama-yakka
+def _pct(value) -> str:
+    if value is None:
+        return "—"
+    return "<1%" if value <= 0 else (">99%" if value >= 100 else f"{value}%")
+
+
+def duel(p: dict) -> bytes | None:
+    """Yakkama-yakka kartasi: hisob, ehtimollar, farq qiladigan o'yinchilar va ikki reja."""
+    if not p or p.get("error"):
+        return None
+    mine, his = p.get("only_mine", [])[:7], p.get("only_his", [])[:7]
+    per_event = p.get("per_event", [])[:6]
+    plan = p.get("plan") or {}
+    chase = plan.get("mode") == "chase"
+    plans = [("differ", "FARQ YARATISH", "unda yo'q o'yinchilar"),
+             ("cover", "FARQNI YOPISH", "undagi o'yinchilarni olish")]
+    if not chase:
+        plans.reverse()
+
+    SIDE, MOVE = 52, 50
+    side_rows = max(len(mine), len(his), 1)
+    side_h = 78 + side_rows * SIDE + 16
+    plan_rows = max((len(plan.get(k) or []) for k, _, _ in plans), default=0) or 1
+    plan_h = 78 + plan_rows * MOVE + 16
+    strip_h = 96 if per_event else 0
+    height = (142 + 24 + 210 + 24 + 168 + 24 + (strip_h + 24 if strip_h else 0)
+              + side_h + 24 + plan_h + 70)
+    img = _canvas(height)
+    draw = ImageDraw.Draw(img, "RGBA")
+    y = _header(img, draw, "YAKKAMA-YAKKA", f"GW{p['event']}" if p.get("event") else "") + 24
+
+    gap = p.get("gap")
+    gap_text = ("—" if gap is None else f"{gap} ochko ortdasiz" if gap > 0
+                else f"{-gap} ochko oldindasiz" if gap < 0 else "ochkolar teng")
+    y = _score(img, draw, y, "SIZ", p["rival"].get("name") or "RAQIB", p["me"].get("total"),
+               p["rival"].get("total"), f"{gap_text} · {p.get('shared', 0)}/15 o'yinchi umumiy")
+    y += 24
+
+    edge = p.get("edge_next") or 0
+    ahead = p.get("ahead") or {}
+    tiles = [
+        (f"GW{p['event']} KUTILMA", f"{edge:+.1f}", NEON if edge > 0 else RED if edge < 0 else INK),
+        ("YUTISH EHTIMOLI", _pct(p.get("win_next")), INK),
+        (f"OLDINDA · {ahead.get('horizon_events', 5)} TURDAN SO'NG", _pct(ahead.get("horizon")), INK),
+        ("OLDINDA · MAVSUM OXIRIDA", _pct(ahead.get("season")), INK),
+    ]
+    tw = (W - 2 * PAD - 3 * 16) // 4
+    for i, (label, value, colour) in enumerate(tiles):
+        x0 = PAD + i * (tw + 16)
+        _kpi(img, draw, (x0, y, x0 + tw, y + 168), label, value, colour=colour)
+    y += 168 + 24
+
+    # --- tur-ma-tur kutilma farqi
+    if per_event:
+        x0, x1 = PAD, W - PAD
+        draw.rounded_rectangle((x0, y, x1, y + strip_h), 22, fill=PANEL, outline=LINE, width=2)
+        step = (x1 - x0) / len(per_event)
+        for i, e in enumerate(per_event):
+            cx = x0 + step * (i + .5)
+            value = e.get("edge") or 0
+            draw.text((cx, y + 30), f"GW{e['event']}", font=_font("display", 24), fill=MUTED,
+                      anchor="mm")
+            draw.text((cx, y + 66), f"{value:+.0f}", font=_font("display", 38, 800),
+                      fill=NEON if value >= 0.5 else RED if value <= -0.5 else INK_2, anchor="mm")
+        y += strip_h + 24
+
+    def share(value) -> str:
+        return "kapitan" if value >= 2 else ("11 likda" if value >= 1 else "zaxirada")
+
+    half = (W - 2 * PAD - 20) // 2
+    blocks = (("FAQAT SIZDA", NEON, mine), ("FAQAT UNDA", RED, his))
+    for k, (title, accent, items) in enumerate(blocks):
+        bx0 = PAD + k * (half + 20)
+        bx1 = bx0 + half
+        cy = _card(draw, (bx0, y, bx1, y + side_h), title, accent=accent, note="5 turlik EV")
+        if not items:
+            draw.text((bx0 + 26, cy + SIDE / 2), "yo'q", font=_font("text", 26, 500), fill=MUTED,
+                      anchor="lm")
+        for r in items:
+            mid = cy + SIDE / 2
+            px = _pill(draw, bx0 + 22, int(mid), r.get("pos_short", "?"),
+                       POS_COLOUR.get(r.get("pos_short"), MUTED))
+            draw.text((bx1 - 22, mid), render.ev0(r.get("ev_horizon")), font=_font("display", 34, 800),
+                      fill=accent, anchor="rm")
+            sf = _font("text", 22, 500)
+            tag = share(r.get("share", 0))
+            tag_x = bx1 - 22 - 62
+            draw.text((tag_x, mid), tag, font=sf, fill=MUTED, anchor="rm")
+            name = clean(r.get("name"))
+            nf = name_font(name, 31, 700)
+            room = tag_x - draw.textlength(tag, font=sf) - 14 - (px + 14)
+            draw.text((px + 14, mid), fit(draw, name, nf, room), font=nf, fill=INK, anchor="lm")
+            cy += SIDE
+    y += side_h + 24
+
+    for k, (key, title, hint) in enumerate(plans):
+        bx0 = PAD + k * (half + 20)
+        bx1 = bx0 + half
+        cy = _card(draw, (bx0, y, bx1, y + plan_h), title, accent=NEON if k == 0 else MUTED,
+                   note="sizga mos" if k == 0 else "")
+        moves = plan.get(key) or []
+        if not moves:
+            draw.text((bx0 + 26, cy + MOVE / 2), "foydali variant topilmadi",
+                      font=_font("text", 25, 500), fill=MUTED, anchor="lm")
+        for m in moves[:plan_rows]:
+            mid = cy + MOVE / 2
+            gain = m.get("gain") or 0
+            gf = _font("display", 32, 800)
+            draw.text((bx1 - 22, mid), f"{gain:+.1f}", font=gf, fill=NEON if gain > 0 else RED,
+                      anchor="rm")
+            room = bx1 - 22 - draw.textlength("+00.0", font=gf) - 18 - (bx0 + 24)
+            # «→» shriftda yo'q — o'rniga «»» (sotiladi » olinadi)
+            text = f"{clean(m.get('out'))} » {clean(m.get('in'))}"
+            mf = _font("text", 28, 700)
+            draw.text((bx0 + 24, mid), fit(draw, text, mf, room), font=mf, fill=INK, anchor="lm")
+            cy += MOVE
+    y += plan_h
+
+    _footer(draw, y + 38, "Ehtimollar taxminiy: raqib tarkibini o'zgartirmaydi deb olingan")
     return _png(img)

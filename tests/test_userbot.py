@@ -341,7 +341,8 @@ def test_karta_chizilmasa_bolim_yiqilmaydi(tmp_path, monkeypatch):
     assert not bot.tg.photos and "Jadval" in bot.tg.last_text
 
 
-@pytest.mark.parametrize("data, word", [("v:squad", "Jamoam"), ("v:h2h", "H2H")])
+@pytest.mark.parametrize("data, word", [("v:squad", "Jamoam"), ("v:h2h", "H2H"),
+                                        ("v:captain", "Kapitan"), ("v:draft", "jamoa")])
 def test_jamoam_va_h2h_ham_rasm_bolib_ketadi(tmp_path, data, word):
     bot = _bot_with(CardTelegram(), tmp_path)
     say(bot, "34191")
@@ -358,6 +359,21 @@ def test_jamoam_va_h2h_ham_rasm_bolib_ketadi(tmp_path, data, word):
     assert f"im:{key}:0" in _buttons(bot.tg.sent[-1]["reply_markup"])
     press(bot, f"im:{key}:0", message_id=42)
     assert bot.tg.photos[-1]["photo"] == "KARTA" and 42 in bot.tg.deleted
+
+
+def test_yakkama_yakka_rasm_va_matn_orasida_almashadi(tmp_path):
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    press(bot, "lg:77")
+    duel = next(d for d in _buttons(bot.tg.photos[-1]["keyboard"]) if d.startswith("du:"))
+    press(bot, duel, message_id=50)
+    card = bot.tg.photos[-1]
+    rival = duel[3:]
+    assert card["photo"].startswith(PNG) and "Siz va" in card["caption"]
+    assert html_ok(card["caption"]) and len(card["caption"]) <= 1024
+    assert {f"tx:duel:{rival}", "v:rivals"} <= _buttons(card["keyboard"])
+    press(bot, f"tx:duel:{rival}", message_id=51)
+    assert "Faqat sizda" in bot.tg.last_text
 
 
 def test_notanish_bolimga_korinish_tugmasi_etiborsiz(tmp_path):
