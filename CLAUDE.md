@@ -589,7 +589,13 @@ Tartib bo'yicha, eng foydalisidan:
 * Hisoblash fonda (`WORKERS = 2`), bir foydalanuvchi — bir vaqtda bitta so'rov,
   natija 10 daqiqa keshda, `World` bir jamoa uchun bo'limlar orasida umumiy.
 * Yopiq sinov: `config.yaml` da `bot_allowed_chats: [chat_id, …]`; bo'sh — ochiq.
-* Foydalanuvchilar `data/bot/users.json` da (git da yo'q).
+* Foydalanuvchilar `data/bot/users.json` da (git da yo'q): jamoa, Telegram ismi,
+  birinchi/oxirgi kirgan vaqt.
+* **Foydalanish jurnali** (`tgbot/stats.py`, `data/bot/events.jsonl`): kim qaysi
+  bo'limni ochgani, jamoa ulagani, xatolar. Yig'ma hisobot — botda `/stats`,
+  faqat `config.yaml` dagi `bot_admin_chats: [chat_id]` ga. Xabar matni
+  yozilmaydi. **Hozir hamma narsa bepul** — to'lov/obuna darajalari yo'q;
+  yagona cheklov `bot_allowed_chats`.
 * **Brend — FPLUzbekistan** (ilgari «FPL Brain» deb nomlangan edi). Asl logolar
   `assets/brand/` da; `python tools/brand.py` ulardan sahifa belgisi
   (`web/static/logo-mark.png`, `favicon.png`), bot banneri va avatarini yasaydi.

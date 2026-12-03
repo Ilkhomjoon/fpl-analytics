@@ -35,6 +35,7 @@ from web import (captainview, chipsview, draftview, h2hview, paceview, rankview,
                  rivalsview, squadview, transferview)
 
 from . import render
+from .stats import Journal, summary
 
 log = logging.getLogger("userbot")
 
@@ -111,6 +112,8 @@ class BotApp:
         self.tg = tg or Telegram(cfg.telegram_token, "multi")
         self.users = users or Users(Path(cfg.store_dir).parent / "bot" / "users.json")
         self.allowed = {str(c) for c in (getattr(cfg, "bot_allowed_chats", None) or [])}
+        self.admins = {str(c) for c in (getattr(cfg, "bot_admin_chats", None) or [])}
+        self.journal = Journal(self.users.path.with_name("events.jsonl"))
         self.sync = sync                       # testlar uchun: hisob shu oqimning o'zida
         self.pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="fpl")
         self.busy: set[str] = set()
@@ -252,6 +255,7 @@ class BotApp:
                                        entry.get("player_last_name")) if x)
         self.users.update(chat_id, entry_id=entry_id, team=entry.get("name", ""),
                           manager=manager, league=0, goal=0, awaiting=False)
+        self.journal.add(chat_id, "id", entry=entry_id)
         text, keyboard = self.menu(chat_id)
         self.send(chat_id, f"Ulandi: <b>{render.esc(entry.get('name', ''))}</b>"
                            f"{' — ' + render.esc(manager) if manager else ''}.\n\n{text}", keyboard)
@@ -408,10 +412,15 @@ class BotApp:
                                    "<i>Birinchi marta 10–30 soniya, keyin tez.</i>")
 
         def job() -> None:
+            started = time.time()
             try:
                 text, keyboard = self.build(key, user, arg, fresh)
+                self.journal.add(chat_id, "view", key=key, entry=user.get("entry_id"),
+                                 arg=arg or None, ms=int((time.time() - started) * 1000))
             except Exception as exc:
                 log.exception("%s bo'limi (chat %s)", key, chat_id)
+                self.journal.add(chat_id, "error", key=key, entry=user.get("entry_id"),
+                                 err=type(exc).__name__)
                 text = (f"<b>{title}</b>\n\nHisoblashda xato: "
                         f"<code>{render.esc(type(exc).__name__)}</code>. Birozdan keyin qayta urining.")
                 keyboard = self.back(key if key not in ("duel", "h2hgw") else "")
@@ -433,10 +442,12 @@ class BotApp:
         if chat_id is None or not text:
             return
         if not self.permitted(chat_id):
+            self.journal.add(chat_id, "denied")
             self.send(chat_id, "Bot hozircha yopiq sinovda. Ruxsat uchun kanal adminiga yozing.\n"
                                f"Sizning chat ID: <code>{chat_id}</code>")
             return
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
+        self.touch(chat_id, message.get("from") or {})
         user = self.users.get(chat_id)
 
         if command == "/start":
@@ -456,12 +467,36 @@ class BotApp:
                 self.send(chat_id, "Yangi jamoa ID ni yuboring (raqam yoki havola).")
         elif command == "/help":
             self.send(chat_id, HELP)
+        elif command == "/stats":
+            if str(chat_id) in self.admins:
+                self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data)))
+            else:
+                self.send(chat_id, "Bu buyruq faqat adminlar uchun. Admin bo'lish uchun "
+                                   "<code>config.yaml</code> ga qo'shing va botni qayta ishga "
+                                   f"tushiring:\n<code>bot_admin_chats: [{chat_id}]</code>")
         elif command:
             self.send(chat_id, "Bunday buyruq yo'q.\n\n" + HELP)
         elif ENTRY_URL.search(text) or re.fullmatch(r"\d{1,9}", text):
             self.set_entry(chat_id, text)
         else:
             self.send(chat_id, "Tushunmadim. /menu — bo'limlar, /id — jamoa ID.")
+
+    def touch(self, chat_id, sender: dict) -> None:
+        """Kim ekanini (Telegram ismi) va qachon kelganini eslab qoladi — `/stats` uchun."""
+        user = self.users.get(chat_id)
+        now = int(time.time())
+        fields = {"last_seen": now}
+        if not user.get("first_seen"):
+            fields["first_seen"] = now
+            self.journal.add(chat_id, "start")
+        name = " ".join(x for x in (sender.get("first_name"), sender.get("last_name")) if x)
+        if name and name != user.get("name"):
+            fields["name"] = name
+        if sender.get("username") and sender["username"] != user.get("username"):
+            fields["username"] = sender["username"]
+        # Har xabarda diskka yozmaslik uchun: faqat yangi narsa bo'lsa yoki 10 daqiqada bir
+        if len(fields) > 1 or now - (user.get("last_seen") or 0) > 600:
+            self.users.update(chat_id, **fields)
 
     def on_callback(self, query: dict) -> None:
         data = query.get("data", "")
@@ -473,6 +508,7 @@ class BotApp:
             self.tg.answer_callback(query.get("id", ""), "Ruxsat yo'q")
             return
         self.tg.answer_callback(query.get("id", ""), "")
+        self.touch(chat_id, query.get("from") or {})
 
         # Rasmli xabarni matnga almashtirib bo'lmaydi: u o'chiriladi, javob yangi
         # xabar bo'lib ketadi (chatda doim bitta "jonli" xabar qoladi).

@@ -66,6 +66,8 @@ class Config:
     # Ko'p foydalanuvchili bot (`userbot.py`): kimlar ishlata oladi. Bo'sh —
     # hamma uchun ochiq; yopiq sinov uchun chat ID lar ro'yxati: [123456789, …]
     bot_allowed_chats: list = field(default_factory=list)
+    # Bot adminlari: `/stats` (kim, qancha, qaysi bo'lim) faqat shularga ko'rinadi.
+    bot_admin_chats: list = field(default_factory=list)
 
     # --- model parametrlari ---
     horizon: int = 5                       # necha GW oldinga qaraymiz

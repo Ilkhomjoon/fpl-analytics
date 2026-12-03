@@ -95,7 +95,7 @@ def test_id_raqam_yoki_havola_bilan_qabul_qilinadi(bot):
 
 def test_notogri_id_rad_etiladi(bot):
     say(bot, "salom")
-    assert bot.users.get(CHAT) == {}
+    assert "entry_id" not in bot.users.get(CHAT)
     say(bot, "/id abc")
     assert "raqam" in bot.tg.sent[-1]["text"]
 
@@ -103,7 +103,7 @@ def test_notogri_id_rad_etiladi(bot):
 def test_topilmagan_jamoa_saqlanmaydi(bot):
     bot.client.entry = lambda entry_id: (_ for _ in ()).throw(RuntimeError("404"))
     say(bot, "999")
-    assert bot.users.get(CHAT) == {}
+    assert "entry_id" not in bot.users.get(CHAT)
     assert "topilmadi" in bot.tg.sent[-1]["text"]
 
 
@@ -456,3 +456,56 @@ def test_h2h_tur_tugmasi_tarkibni_ochadi(bot):
     assert "H2H · GW11" in text and html_ok(text)
     back = bot.tg.edits[-1]["keyboard"]["inline_keyboard"][0][0]
     assert back["callback_data"] == "v:h2h"
+
+# ------------------------------------------------------------ statistika
+def test_jurnal_va_admin_hisoboti(bot):
+    """Kim, nechta jamoa va qaysi bo'lim — jurnalda; `/stats` faqat adminga."""
+    bot.handle({"message": {"chat": {"id": CHAT}, "text": "/start",
+                            "from": {"first_name": "Ali", "username": "ali_fpl"}}})
+    say(bot, "34191")
+    press(bot, "v:squad")
+    press(bot, "v:squad")
+    press(bot, "v:h2h")
+    say(bot, "715763")
+    press(bot, "v:squad")
+    user = bot.users.get(CHAT)
+    assert user["username"] == "ali_fpl" and user["name"] == "Ali" and user["first_seen"]
+    kinds = [e["kind"] for e in bot.journal.read()]
+    assert kinds.count("start") == 1 and kinds.count("id") == 2 and kinds.count("view") == 4
+
+    say(bot, "/stats")                              # admin emas
+    assert "faqat adminlar" in bot.tg.sent[-1]["text"] and str(CHAT) in bot.tg.sent[-1]["text"]
+    bot.admins = {str(CHAT)}
+    say(bot, "/stats")
+    text = bot.tg.sent[-1]["text"]
+    assert html_ok(text) and "Foydalanuvchilar: <b>1</b>" in text
+    assert "Jamoam — 3" in text and "@ali_fpl" in text and "2 ta jamoa" in text
+
+
+def test_statistika_yigmasi_davrlarni_ajratadi():
+    from tgbot.stats import summary
+    now = 1_000_000_000
+    day = 86400
+    users = {"1": {"entry_id": 5, "team": "A", "first_seen": now - 10 * day},
+             "2": {"first_seen": now - 100}}
+    events = [{"t": now - 9 * day, "chat": "1", "kind": "view", "key": "squad", "entry": 5},
+              {"t": now - 50, "chat": "1", "kind": "view", "key": "rank", "entry": 5},
+              {"t": now - 40, "chat": "2", "kind": "start"},
+              {"t": now - 30, "chat": "3", "kind": "denied"},
+              {"t": now - 20, "chat": "1", "kind": "error", "key": "rivals"}]
+    s = summary(events, users, now=now)
+    assert (s["users"], s["with_entry"], s["new_today"], s["new_week"]) == (2, 1, 1, 1)
+    assert s["active_today"] == 2 and s["views"] == 2 and s["views_today"] == 1
+    assert s["returning"] == 1 and s["denied"] == 1 and s["errors"] == [("rivals", 1)]
+    assert summary([], {})["since"] is None
+
+
+def test_jurnal_buzilgan_satrni_otkazib_yuboradi(tmp_path):
+    from tgbot.stats import Journal
+    journal = Journal(tmp_path / "bot" / "events.jsonl")
+    journal.add(1, "view", key="squad", entry=None)
+    with journal.path.open("a", encoding="utf-8") as handle:
+        handle.write("{yarim\n")
+    journal.add(1, "view", key="rank")
+    rows = journal.read()
+    assert [r["key"] for r in rows] == ["squad", "rank"] and "entry" not in rows[0]

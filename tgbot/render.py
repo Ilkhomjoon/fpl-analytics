@@ -575,3 +575,42 @@ def pace(p: dict) -> str:
         lines.append(f"Eng yaxshi tur: {p['best']['net']} (GW{p['best']['event']})"
                      f" · eng yomon: {p['worst']['net']} (GW{p['worst']['event']})")
     return clip("\n".join(lines))
+
+
+# ------------------------------------------------------------- admin hisoboti
+SECTION_NAMES = {"squad": "Jamoam", "rank": "O'rnim", "captain": "Kapitan",
+                 "transfers": "Transferlar", "chips": "Chiplar", "rivals": "Raqiblar",
+                 "duel": "Yakkama-yakka", "draft": "Jamoa tuzish", "h2h": "H2H",
+                 "h2hgw": "H2H tur tarkibi", "pace": "Maqsad"}
+
+
+def stats(s: dict) -> str:
+    """`/stats` — adminlar uchun: nechta foydalanuvchi, kim faol, qaysi bo'lim ishlatiladi."""
+    lines = [
+        "<b>Bot statistikasi</b>",
+        f"Foydalanuvchilar: <b>{s['users']}</b> (jamoa ulagan: {s['with_entry']})",
+        f"Yangi: bugun {s['new_today']} · 7 kunda {s['new_week']}",
+        f"Faol: bugun {s['active_today']} · 7 kunda {s['active_week']}",
+        f"Qaytib kelgan (2+ kun): {s['returning']}",
+        f"Bo'lim ochishlar: <b>{s['views']}</b> (bugun {s['views_today']})",
+        f"Ko'rilgan jamoalar: {s['entries_seen']}",
+    ]
+    if s.get("denied"):
+        lines.append(f"Yopiq sinovda rad etilgan: {s['denied']} kishi")
+    if s["sections"]:
+        lines += ["", "<b>Bo'limlar</b>"]
+        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["sections"]]
+    if s["top"]:
+        lines += ["", "<b>Eng faol</b>"]
+        lines += [f"• {esc(who)} — {n}" for who, n in s["top"]]
+    if s["multi_entry"]:
+        lines += ["", "<b>Bir nechta jamoani ko'rganlar</b>"]
+        lines += [f"• {esc(who)} — {n} ta jamoa" for who, n in s["multi_entry"]]
+    if s["recent"]:
+        lines += ["", "<b>So'nggi qo'shilganlar</b>", "• " + esc(", ".join(s["recent"]))]
+    if s["errors"]:
+        lines += ["", "<b>Xatolar</b>"]
+        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["errors"]]
+    if not s.get("since"):
+        lines += ["", "<i>Jurnal hozir boshlandi — raqamlar shu paytdan yig'iladi.</i>"]
+    return clip("\n".join(lines))
