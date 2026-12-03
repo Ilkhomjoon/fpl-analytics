@@ -105,8 +105,12 @@ def _paste_rounded(img: Image.Image, tile: Image.Image, xy: tuple[int, int], rad
     img.paste(tile, xy, mask)
 
 
-def _header(img: Image.Image, draw: ImageDraw.ImageDraw, section: str, tag: str) -> int:
-    """Logo + brend chapda, bo'lim nomi va tur o'ngda. Pastki chegarani qaytaradi."""
+def _header(img: Image.Image, draw: ImageDraw.ImageDraw, p: dict, section: str, tag: str) -> int:
+    """Logo + brend chapda, bo'lim nomi va tur o'ngda. Pastki chegarani qaytaradi.
+
+    Payloadda `_team` bo'lsa (bot qo'shadi), brend ostida jamoa nomi turadi —
+    rasm ulashilganda yoki bir necha jamoa ko'rilganda kimniki ekani bilinsin.
+    """
     y = 38
     x = PAD
     if LOGO.is_file():
@@ -114,9 +118,11 @@ def _header(img: Image.Image, draw: ImageDraw.ImageDraw, section: str, tag: str)
         logo.thumbnail((84, 84), Image.LANCZOS)
         img.paste(logo, (x, y + (84 - logo.height) // 2), logo)
         x += logo.width + 16
-    brand = _font("display", 50, 800)
-    draw.text((x, y + 42), "FPL", font=brand, fill=INK, anchor="lm")
-    draw.text((x + draw.textlength("FPL", font=brand), y + 42), "UZBEKISTAN",
+    team = clean(p.get("_team")) if p.get("_team") else ""
+    brand = _font("display", 42 if team else 50, 800)
+    by = y + 24 if team else y + 42
+    draw.text((x, by), "FPL", font=brand, fill=INK, anchor="lm")
+    draw.text((x + draw.textlength("FPL", font=brand), by), "UZBEKISTAN",
               font=brand, fill=NEON, anchor="lm")
 
     right = W - PAD
@@ -126,7 +132,12 @@ def _header(img: Image.Image, draw: ImageDraw.ImageDraw, section: str, tag: str)
         draw.rounded_rectangle((right - tw, y + 21, right, y + 63), 21, fill=NEON)
         draw.text((right - tw / 2, y + 41), tag, font=f, fill=ON_NEON, anchor="mm")
         right -= tw + 16
-    draw.text((right, y + 42), section, font=_font("display", 34), fill=MUTED, anchor="rm")
+    sf = _font("display", 34)
+    draw.text((right, y + 42), section, font=sf, fill=MUTED, anchor="rm")
+    if team:
+        tf = name_font(team, 30, 700)
+        room = right - draw.textlength(section, font=sf) - 28 - x
+        draw.text((x, y + 66), fit(draw, team, tf, room), font=tf, fill=INK_2, anchor="lm")
     draw.line((PAD, y + 104, W - PAD, y + 104), fill=LINE, width=2)
     return y + 104
 
@@ -225,7 +236,7 @@ def rivals(p: dict) -> bytes | None:
     img = _canvas(height)
     draw = ImageDraw.Draw(img)
 
-    y = _header(img, draw, "RAQIBLAR", f"GW{p['event']}" if p.get("event") else "")
+    y = _header(img, draw, p, "RAQIBLAR", f"GW{p['event']}" if p.get("event") else "")
 
     # --- liga nomi
     league = clean(p["league"]["name"])
@@ -423,7 +434,7 @@ def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
 
-    y = _header(img, draw, section, f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, section, f"GW{p['event']}" if p.get("event") else "") + 24
     tw = (W - 2 * PAD - 3 * 16) // 4
     for i, (label, value) in enumerate(tiles):
         x0 = PAD + i * (tw + 16)
@@ -535,7 +546,7 @@ def h2h(p: dict) -> bytes | None:
     height = 142 + 96 + 24 + 210 + 24 + 168 + (24 + table_h if rows else 0) + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "H2H", f"GW{up['gw']}" if up.get("gw") else "")
+    y = _header(img, draw, p, "H2H", f"GW{up['gw']}" if up.get("gw") else "")
     draw.text((PAD, y + 56), "MODEL VS EKSPERTLAR", font=_font("display", 62, 800), fill=INK,
               anchor="lm")
     y += 96 + 24
@@ -608,7 +619,7 @@ def h2h_round(p: dict, gw: int) -> bytes | None:
     height = 142 + 24 + 210 + 24 + side_h + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "H2H", f"GW{gw}") + 24
+    y = _header(img, draw, p, "H2H", f"GW{gw}") + 24
 
     def total(d, key):
         return None if not d or d.get(key) is None else round(d[key])
@@ -719,7 +730,7 @@ def captain(p: dict) -> bytes | None:
     height = 142 + 24 + (PICK_H + 24 if panels else 0) + table_h + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "KAPITAN", f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, "KAPITAN", f"GW{p['event']}" if p.get("event") else "") + 24
 
     if panels:
         pw = (W - 2 * PAD - (len(panels) - 1) * 20) // len(panels)
@@ -803,7 +814,7 @@ def duel(p: dict) -> bytes | None:
               + side_h + 24 + plan_h + 70)
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "YAKKAMA-YAKKA", f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, "YAKKAMA-YAKKA", f"GW{p['event']}" if p.get("event") else "") + 24
 
     gap = p.get("gap")
     gap_text = ("—" if gap is None else f"{gap} ochko ortdasiz" if gap > 0
@@ -949,7 +960,7 @@ def transfers(p: dict) -> bytes | None:
               + (24 + weak_h if weak else 0) + 70)
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "TRANSFERLAR", f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, "TRANSFERLAR", f"GW{p['event']}" if p.get("event") else "") + 24
 
     ft = "∞" if p.get("unlimited_transfers") else str(p.get("free_transfers", "?"))
     if not p.get("authenticated") and not p.get("unlimited_transfers"):
@@ -1041,7 +1052,7 @@ def rank(p: dict) -> bytes | None:
     height = (142 + 24 + 168 + 16 + 44 + 16 + 92 + 24 + side_h + (24 + chips_h if chips else 0) + 70)
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "O'RNIM", f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, "O'RNIM", f"GW{p['event']}" if p.get("event") else "") + 24
 
     change = pr.get("rank_change") or 0
     if not pr.get("density"):
@@ -1146,7 +1157,7 @@ def chips(p: dict) -> bytes | None:
     height = 142 + 24 + 56 + 16 + sum(b + 16 for b in boxes) + 8 + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "CHIPLAR", f"GW{p['event']}" if p.get("event") else "") + 24
+    y = _header(img, draw, p, "CHIPLAR", f"GW{p['event']}" if p.get("event") else "") + 24
 
     special = [f"GW{d['event']} — ikki o'yin: {', '.join(d['teams'])}" for d in p.get("doubles", [])]
     special += [f"GW{b['event']} — o'yin yo'q: {', '.join(b['teams'])}" for b in p.get("blanks", [])]
@@ -1208,7 +1219,7 @@ def pace(p: dict) -> bytes | None:
     height = 142 + 24 + 250 + 24 + 168 + 24 + (CHART + 24 if CHART else 0) + 168 + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
-    y = _header(img, draw, "SUR'AT", f"GW{p['played']}/{p['total_events']}"
+    y = _header(img, draw, p, "SUR'AT", f"GW{p['played']}/{p['total_events']}"
                 if p.get("played") else "") + 24
 
     # --- asosiy panel: ochko / maqsad va o'lchagich

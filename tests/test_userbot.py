@@ -393,6 +393,22 @@ def test_karta_yordamchilari():
     assert cards.chips(used).startswith(PNG)
 
 
+def test_shaxsiy_kartaga_jamoa_nomi_yoziladi(tmp_path, monkeypatch):
+    """Shaxsiy bo'lim kartasi jamoa nomini oladi, umumiy bo'limlar (H2H) — yo'q."""
+    from tgbot import cards
+    seen = {}
+    for name in ("squad", "h2h"):
+        original = getattr(cards, name)
+        monkeypatch.setattr(cards, name, lambda p, _n=name, _o=original: (
+            seen.__setitem__(_n, p.get("_team")), _o(p))[1])
+    bot = _bot_with(CardTelegram(), tmp_path)
+    say(bot, "34191")
+    team = bot.users.get(CHAT)["team"]
+    press(bot, "v:squad")
+    press(bot, "v:h2h")
+    assert team and seen == {"squad": team, "h2h": None}
+
+
 def test_notanish_bolimga_korinish_tugmasi_etiborsiz(tmp_path):
     bot = _bot_with(CardTelegram(), tmp_path)
     press(bot, "tx:yoq_bunaqa:1")

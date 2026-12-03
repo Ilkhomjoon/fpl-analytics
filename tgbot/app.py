@@ -119,6 +119,7 @@ class BotApp:
         # Rasm ko'rinishi bor bo'limlar: kesh kaliti → {"photo": PNG baytlari yoki
         # Telegram file_id, "caption": qisqa izoh}. Matn bilan birga yangilanadi.
         self.photos: dict[tuple, dict] = {}
+        self.team_names: dict[int, str] = {}      # jamoa ID → nomi (kartaning sarlavhasi uchun)
         self.worlds: dict[int, tuple[float, object]] = {}
         self.entry_locks: dict[int, threading.Lock] = {}
         self.locks_lock = threading.Lock()
@@ -272,6 +273,7 @@ class BotApp:
     def build(self, key: str, user: dict, arg: int = 0, fresh: bool = False) -> tuple[str, dict]:
         """Bo'lim matni va tugmalari. Kesh kaliti: bo'lim + jamoa + qo'shimcha (liga/raqib)."""
         entry_id = int(user.get("entry_id") or 0)
+        self.team_names[entry_id] = user.get("team") or ""
         cache_key = (key, entry_id, arg)
         hit = self.cache.get(cache_key)
         if hit and not fresh and time.time() - hit[0] < CACHE_TTL:
@@ -346,6 +348,10 @@ class BotApp:
     def _card(self, cache_key: tuple, name: str, payload: dict, caption: str, *args) -> None:
         """Bo'limning rasm ko'rinishini chizib saqlaydi. Chizilmasa — bo'lim matnda qoladi."""
         self.photos.pop(cache_key, None)
+        # Shaxsiy bo'limlarda kartaga jamoa nomi yoziladi; umumiylarida (H2H, jamoa tuzish) — yo'q
+        team = self.team_names.get(cache_key[1]) if name not in ("h2h", "h2h_round", "draft") else ""
+        if team and isinstance(payload, dict) and not payload.get("error"):
+            payload = dict(payload, _team=team)
         try:
             from . import cards
             png = getattr(cards, name)(payload, *args)
