@@ -569,10 +569,12 @@ Tartib bo'yicha, eng foydalisidan:
   Yangi bo'lim qo'shish: view + `render` funksiyasi + `SECTIONS` ga bir qator.
 * **9 bo'lim + yakkama-yakka**; «Raqiblar»da liga va raqib tugma bilan tanlanadi.
 * **Rasm-kartalar (`tgbot/cards.py`, Pillow, brauzersiz).** Jadval ko'rinishidagi
-  bo'limlar matn o'rniga rasm bo'lib ketadi: **«Raqiblar», «Jamoam»** va
-  **«Jamoa tuzish»** (futbolkali maydon), **«Kapitan»**, **yakkama-yakka**,
-  **H2H** (tablo + turlar) va **H2H tur tarkibi**. Matnda qolganlar:
-  transferlar, o'rnim, chiplar, sur'at — asosan maslahat matni. Rasm ostida «Matn ko'rinishi» tugmasi
+  **Hamma bo'lim** matn o'rniga rasm bo'lib ketadi (9 bo'lim, yakkama-yakka,
+  H2H tur tarkibi). Rasmga sig'maydigan izohlar (rejim tushuntirishi, zaxira
+  sabablari, to'liq "zaif bo'g'in" sababi) rasm ostidagi izohda yoki matn
+  ko'rinishida. Hamma kartani haqiqiy ma'lumot bilan ko'rish:
+  `tools/` da emas — `tgbot/cards.py` funksiyalarini `web/*view.py` payloadi
+  bilan chaqirib, PNG ni faylga yozing. Rasm ostida «Matn ko'rinishi» tugmasi
   (`tx:kalit:qo'shimcha`), matn ostida «Rasm ko'rinishi» (`im:…`).
   «Jamoam» kartasidagi «C» — **tavsiya etilgan** kapitan (jami ochko shunga
   hisoblangan), FPL dagi amaldagi kapitan emas.

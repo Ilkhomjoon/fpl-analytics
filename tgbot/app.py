@@ -306,17 +306,25 @@ class BotApp:
                     text = render.squad(payload)
                     self._card(cache_key, "squad", payload, render.squad_caption(payload))
                 elif key == "rank":
-                    text = render.rank(rankview.build(c, cfg, entry_id, world=world))
+                    payload = rankview.build(c, cfg, entry_id, world=world)
+                    text = render.rank(payload)
+                    self._card(cache_key, "rank", payload, render.rank_caption(payload))
                 elif key == "captain":
                     payload = captainview.build(c, cfg, entry_id, world=world)
                     text = render.captain(payload)
                     self._card(cache_key, "captain", payload, render.captain_caption(payload))
                 elif key == "transfers":
-                    text = render.transfers(transferview.build(c, cfg, entry_id, world=world))
+                    payload = transferview.build(c, cfg, entry_id, world=world)
+                    text = render.transfers(payload)
+                    self._card(cache_key, "transfers", payload, render.transfers_caption(payload))
                 elif key == "chips":
-                    text = render.chips(chipsview.build(c, cfg, entry_id, world=world))
+                    payload = chipsview.build(c, cfg, entry_id, world=world)
+                    text = render.chips(payload)
+                    self._card(cache_key, "chips", payload, render.simple_caption(payload, "Chiplar"))
                 elif key == "pace":
-                    text = render.pace(paceview.build(c, cfg, entry_id))
+                    payload = paceview.build(c, cfg, entry_id)
+                    text = render.pace(payload)
+                    self._card(cache_key, "pace", payload, render.pace_caption(payload))
                 elif key == "rivals":
                     payload = rivalsview.build(c, cfg, entry_id, arg or user.get("league") or None,
                                                world=world)

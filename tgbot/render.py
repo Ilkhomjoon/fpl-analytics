@@ -278,6 +278,45 @@ def h2h_caption(p: dict) -> str:
             "<i>Tur tugmasini bosing — o'sha turning ikkala tarkibi.</i>")
 
 
+def rank_caption(p: dict) -> str:
+    """«O'rnim» kartasi ostida: rejim izohi va kapitan tavsiyasi (rasmda sig'maydigan matn)."""
+    if not p or p.get("error"):
+        return ""
+    risk = p["risk"]
+    lines = [f"<b>O'rnim · GW{p['event']}</b>",
+             f"Rejim: <b>{esc(risk['name'])}</b>. <i>{esc((risk.get('stage') or '')[:500])}</i>"]
+    cap = p.get("captain") or {}
+    if cap.get("pick"):
+        lines.append(f"Kapitan: <b>{esc(cap['pick']['name'])}</b> — {esc((cap.get('why') or '')[:200])}")
+    return "\n".join(lines)
+
+
+def transfers_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    lines = [f"<b>Transferlar · GW{p['event']}</b>"]
+    if p.get("recommendation") == "hold":
+        lines.append("<b>Hozircha ushlab turing</b> — hech bir variant hit va xavfni oqlamayapti.")
+    elif p.get("moves"):
+        best = p["moves"][0]
+        lines.append(f"Eng yaxshi variant: <b>{signed(best['gain'])}</b> ochko"
+                     f" ({p['horizon']} tur bo'yicha).")
+    return "\n".join(lines)
+
+
+def pace_caption(p: dict) -> str:
+    if not p or p.get("error"):
+        return ""
+    return (f"<b>Mavsum sur'ati</b> · maqsad {p['target']}\n"
+            f"Holat: <b>{esc(p['grade'])}</b> — rejadan {signed(round(p['delta']), 0)} ochko")
+
+
+def simple_caption(p: dict, title: str) -> str:
+    if not p or p.get("error"):
+        return ""
+    return f"<b>{esc(title)} · GW{p['event']}</b>"
+
+
 def captain_caption(p: dict) -> str:
     if not p or p.get("error"):
         return ""

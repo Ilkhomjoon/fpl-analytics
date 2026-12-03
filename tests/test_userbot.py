@@ -341,8 +341,10 @@ def test_karta_chizilmasa_bolim_yiqilmaydi(tmp_path, monkeypatch):
     assert not bot.tg.photos and "Jadval" in bot.tg.last_text
 
 
-@pytest.mark.parametrize("data, word", [("v:squad", "Jamoam"), ("v:h2h", "H2H"),
-                                        ("v:captain", "Kapitan"), ("v:draft", "jamoa")])
+@pytest.mark.parametrize("data, word", [
+    ("v:squad", "Jamoam"), ("v:h2h", "H2H"), ("v:captain", "Kapitan"), ("v:draft", "jamoa"),
+    ("v:rank", "rnim"), ("v:transfers", "Transferlar"), ("v:chips", "Chiplar"), ("v:pace", "sur"),
+])
 def test_jamoam_va_h2h_ham_rasm_bolib_ketadi(tmp_path, data, word):
     bot = _bot_with(CardTelegram(), tmp_path)
     say(bot, "34191")
@@ -374,6 +376,21 @@ def test_yakkama_yakka_rasm_va_matn_orasida_almashadi(tmp_path):
     assert {f"tx:duel:{rival}", "v:rivals"} <= _buttons(card["keyboard"])
     press(bot, f"tx:duel:{rival}", message_id=51)
     assert "Faqat sizda" in bot.tg.last_text
+
+
+def test_karta_yordamchilari():
+    """Uzun matn satrlarga bo'linadi va chegaradan chiqmaydi; chiplar tugagan bo'lsa ham chiziladi."""
+    from PIL import Image, ImageDraw
+    from tgbot import cards
+    draw = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    font = cards._font("text", 24, 500)
+    lines = cards.wrap(draw, "bir ikki uch to'rt besh olti yetti sakkiz to'qqiz o'n " * 4, font, 300, 2)
+    assert len(lines) == 2 and lines[-1].endswith("…")
+    assert all(draw.textlength(line, font=font) <= 300 for line in lines)
+    used = {"event": 14, "events": [14], "refresh_event": 20, "threshold": 8.0, "doubles": [],
+            "blanks": [], "chips": [{"chip": "wildcard", "name": "Wildcard", "available": False,
+                                     "by_event": [], "verdict": ""}]}
+    assert cards.chips(used).startswith(PNG)
 
 
 def test_notanish_bolimga_korinish_tugmasi_etiborsiz(tmp_path):
