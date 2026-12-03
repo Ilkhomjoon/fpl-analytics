@@ -584,3 +584,23 @@ def test_statistikada_voronka_va_tezlik(bot):
     text = bot.tg.sent[-1]["text"]
     assert html_ok(text) and "Voronka" in text and "Javob tezligi" in text
     assert "kirdi 1 → jamoa uladi 1 → bo'lim ochdi 1" in text
+
+
+def test_avtomatik_xabar_faqat_tanlangan_adminga_boradi(bot):
+    """`bot_notify_chats` — xabar oluvchilar; qolgan adminlar statistikani ko'raveradi."""
+    bot.admins, bot.notify = {"900", "901"}, {"901"}
+    say(bot, "34191")
+    assert [m["chat_id"] for m in bot.tg.sent if "Yangi foydalanuvchi" in m["text"]] == ["901"]
+    say(bot, "/stats", chat=900)
+    assert "Bot statistikasi" in bot.tg.sent[-1]["text"]
+
+
+def test_xabar_royxati_bosh_bolsa_hamma_adminga(tmp_path):
+    cfg = Config()
+    cfg.store_dir = tmp_path / "store"
+    cfg.bot_admin_chats = [900, 901]
+    app = BotApp(cfg, FakeClient(), tg=FakeTelegram(), users=Users(tmp_path / "u.json"), sync=True)
+    assert app.notify == {"900", "901"}
+    cfg.bot_notify_chats = [901]
+    app = BotApp(cfg, FakeClient(), tg=FakeTelegram(), users=Users(tmp_path / "u.json"), sync=True)
+    assert app.notify == {"901"} and app.admins == {"900", "901"}

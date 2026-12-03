@@ -597,7 +597,8 @@ Tartib bo'yicha, eng foydalisidan:
   javob tezligi, bo'limlar); `/users` — hamma foydalanuvchi; `/user CHAT_ID`
   yoki ro'yxatdagi tugma — bitta odam: ulagan **barcha jamoa ID lari**
   (`users.json` da `entries`, oxirgi 30 ta), bo'limlar, so'nggi harakatlar.
-  Adminlarga o'zi xabar keladi: yangi foydalanuvchi, bo'limdagi xato, `/fikr`.
+  Avtomatik xabarlar (yangi foydalanuvchi, bo'limdagi xato, `/fikr`) —
+  `bot_notify_chats` ga; u bo'sh bo'lsa hamma adminga.
   Oddiy xabar matni yozilmaydi (faqat `/fikr` matni). **Hozir hamma narsa bepul** — to'lov/obuna darajalari yo'q;
   yagona cheklov `bot_allowed_chats`.
 * **Brend — FPLUzbekistan** (ilgari «FPL Brain» deb nomlangan edi). Asl logolar

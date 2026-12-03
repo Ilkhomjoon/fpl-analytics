@@ -68,6 +68,9 @@ class Config:
     bot_allowed_chats: list = field(default_factory=list)
     # Bot adminlari: `/stats` (kim, qancha, qaysi bo'lim) faqat shularga ko'rinadi.
     bot_admin_chats: list = field(default_factory=list)
+    # Avtomatik xabarlar (yangi foydalanuvchi, xato, fikr) kimga boradi. Bo'sh —
+    # hamma adminga. Statistikani ko'rish huquqiga ta'sir qilmaydi.
+    bot_notify_chats: list = field(default_factory=list)
 
     # --- model parametrlari ---
     horizon: int = 5                       # necha GW oldinga qaraymiz

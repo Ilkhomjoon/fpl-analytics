@@ -114,6 +114,9 @@ class BotApp:
         self.users = users or Users(Path(cfg.store_dir).parent / "bot" / "users.json")
         self.allowed = {str(c) for c in (getattr(cfg, "bot_allowed_chats", None) or [])}
         self.admins = {str(c) for c in (getattr(cfg, "bot_admin_chats", None) or [])}
+        # Avtomatik xabarlar oluvchilari: alohida ro'yxat berilmagan bo'lsa — hamma admin
+        self.notify = ({str(c) for c in (getattr(cfg, "bot_notify_chats", None) or [])}
+                       or set(self.admins))
         self.journal = Journal(self.users.path.with_name("events.jsonl"))
         self.sync = sync                       # testlar uchun: hisob shu oqimning o'zida
         self.pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="fpl")
@@ -518,7 +521,7 @@ class BotApp:
 
     def notify_admins(self, text: str, skip=None) -> None:
         """Adminlarga qisqa xabar (yangi foydalanuvchi, xato, fikr). Xato bo'lsa — jim."""
-        for admin in self.admins:
+        for admin in self.notify:
             if str(admin) == str(skip):
                 continue
             try:
