@@ -509,3 +509,78 @@ def test_jurnal_buzilgan_satrni_otkazib_yuboradi(tmp_path):
     journal.add(1, "view", key="rank")
     rows = journal.read()
     assert [r["key"] for r in rows] == ["squad", "rank"] and "entry" not in rows[0]
+
+
+def test_har_foydalanuvchi_va_ulagan_jamoalari_saqlanadi(bot):
+    """Bir kishi nechta ID ga qiziqqani yo'qolmaydi; admin har birini alohida ko'radi."""
+    bot.admins = {"900"}
+    bot.handle({"message": {"chat": {"id": CHAT}, "text": "34191",
+                            "from": {"first_name": "Ali", "username": "ali_fpl"}}})
+    say(bot, "715763")
+    say(bot, "34191")                               # qaytib ulash — takror yozilmaydi
+    press(bot, "v:squad")
+    ids = [e["id"] for e in bot.users.get(CHAT)["entries"]]
+    assert ids == [715763, 34191]
+    # Adminga faqat BIRINCHI ulanishda xabar boradi
+    news = [m for m in bot.tg.sent if m["chat_id"] == "900"]
+    assert len(news) == 1 and "Yangi foydalanuvchi" in news[0]["text"] and "@ali_fpl" in news[0]["text"]
+
+    say(bot, "/users", chat=900)
+    listing = bot.tg.sent[-1]
+    assert "@ali_fpl" in listing["text"] and "2 ID" in listing["text"] and html_ok(listing["text"])
+    buttons = {b["callback_data"] for row in listing["reply_markup"]["inline_keyboard"] for b in row}
+    assert f"us:{CHAT}" in buttons
+    press(bot, f"us:{CHAT}", chat=900)
+    card = bot.tg.last_text
+    assert html_ok(card) and "Ko'rgan jamoalari — 2" in card and "715763" in card
+    assert "Jamoam — 1" in card and "jamoa uladi" in card
+    say(bot, f"/user {CHAT}", chat=900)
+    assert "Ko'rgan jamoalari" in bot.tg.sent[-1]["text"]
+    say(bot, "/user 12345", chat=900)
+    assert "topilmadi" in bot.tg.sent[-1]["text"]
+
+
+def test_admin_korinishlari_begonaga_yopiq(bot):
+    bot.admins = {"900"}
+    say(bot, "34191")
+    sent = len(bot.tg.sent)
+    say(bot, "/users")
+    assert "Bunday buyruq yo'q" in bot.tg.sent[-1]["text"]
+    press(bot, f"us:{CHAT}")
+    press(bot, "ul")
+    assert len(bot.tg.sent) == sent + 1 and not bot.tg.edits
+
+
+def test_fikr_adminga_yetadi_va_jurnalga_tushadi(bot):
+    bot.admins = {"900"}
+    say(bot, "34191")
+    say(bot, "/fikr Kapitan bo'limi <zo'r>, lekin sekin")
+    assert "Rahmat" in bot.tg.sent[-1]["text"]
+    admin = [m for m in bot.tg.sent if m["chat_id"] == "900"][-1]["text"]
+    assert "Fikr" in admin and "&lt;zo'r&gt;" in admin and html_ok(admin)
+    # Ikki qadamda: /fikr, keyin matn (raqam bo'lsa ham jamoa ID deb olinmaydi)
+    say(bot, "/fikr")
+    say(bot, "12345")
+    assert bot.users.get(CHAT)["entry_id"] == 34191
+    texts = [e["text"] for e in bot.journal.read() if e["kind"] == "feedback"]
+    assert texts == ["Kapitan bo'limi <zo'r>, lekin sekin", "12345"]
+
+
+def test_xato_haqida_adminga_xabar_boradi(bot):
+    bot.admins = {"900"}
+    say(bot, "34191")
+    bot.world = lambda *a, **k: (_ for _ in ()).throw(ValueError("ichki"))
+    press(bot, "v:rank")
+    admin = [m for m in bot.tg.sent if m["chat_id"] == "900"][-1]["text"]
+    assert "Xato" in admin and "ValueError" in admin and "ichki" not in admin
+
+
+def test_statistikada_voronka_va_tezlik(bot):
+    bot.admins = {str(CHAT)}
+    say(bot, "34191")
+    press(bot, "v:squad")
+    press(bot, "tx:squad:0")
+    say(bot, "/stats")
+    text = bot.tg.sent[-1]["text"]
+    assert html_ok(text) and "Voronka" in text and "Javob tezligi" in text
+    assert "kirdi 1 → jamoa uladi 1 → bo'lim ochdi 1" in text

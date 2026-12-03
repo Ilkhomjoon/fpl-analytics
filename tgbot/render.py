@@ -606,6 +606,27 @@ def stats(s: dict) -> str:
     if s["multi_entry"]:
         lines += ["", "<b>Bir nechta jamoani ko'rganlar</b>"]
         lines += [f"• {esc(who)} — {n} ta jamoa" for who, n in s["multi_entry"]]
+    f = s.get("funnel") or {}
+    if f.get("started"):
+        lines += ["", "<b>Voronka</b>",
+                  f"kirdi {f['started']} → jamoa uladi {f['connected']} → bo'lim ochdi "
+                  f"{f['viewed']} → boshqa kuni qaytdi {f['returned']}"]
+    if any(d["views"] or d["users"] for d in s.get("daily", [])):
+        lines += ["", "<b>So'nggi 7 kun</b> (kishi / ochish, bugun — oxirgisi)",
+                  "<code>" + "  ".join(f"{d['users']}/{d['views']}" for d in s["daily"]) + "</code>"]
+    if s.get("speed"):
+        lines += ["", "<b>Javob tezligi</b> (o'rtacha / eng sekin, soniya)"]
+        lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {avg} / {worst}"
+                  for key, avg, worst, _ in s["speed"]]
+    modes = s.get("modes") or {}
+    if modes.get("matn"):
+        lines.append(f"\nMatn ko'rinishiga o'tilgan: {modes['matn']} marta "
+                     f"(rasm {modes.get('rasm', 0)})")
+    if s.get("popular_entries"):
+        lines += ["", "<b>Eng ko'p ko'rilgan jamoalar</b>",
+                  "• " + ", ".join(f"{entry} ({n})" for entry, n in s["popular_entries"])]
+    if s.get("feedback"):
+        lines.append(f"\nFikrlar: {s['feedback']} ta")
     if s["recent"]:
         lines += ["", "<b>So'nggi qo'shilganlar</b>", "• " + esc(", ".join(s["recent"]))]
     if s["errors"]:
@@ -613,4 +634,82 @@ def stats(s: dict) -> str:
         lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in s["errors"]]
     if not s.get("since"):
         lines += ["", "<i>Jurnal hozir boshlandi — raqamlar shu paytdan yig'iladi.</i>"]
+    return clip("\n".join(lines))
+
+
+def when(ts, tz: str = "Asia/Tashkent") -> str:
+    """Vaqt belgisi → «03.12 21:40» (mahalliy vaqt)."""
+    if not ts:
+        return "—"
+    from datetime import datetime
+    try:
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo(tz)
+    except Exception:
+        zone = None
+    return datetime.fromtimestamp(ts, zone).strftime("%d.%m %H:%M")
+
+
+def users_list(rows: list[dict], tz: str = "Asia/Tashkent") -> str:
+    """`/users` — hamma foydalanuvchi: kim, jamoasi, nechta ID, nechta ochish, oxirgi kirish."""
+    lines = [f"<b>Foydalanuvchilar — {len(rows)}</b>",
+             "<i>ism · jamoa (ID) · jamoalar soni · ochishlar · oxirgi kirish</i>", ""]
+    for r in rows[:40]:
+        who = f"@{r['username']}" if r["username"] else (r["name"] or r["chat"])
+        team = f"{esc(r['team'])} ({r['entry_id']})" if r.get("entry_id") else "jamoa ulanmagan"
+        lines.append(f"• <b>{esc(who)}</b> — {team} · {r['entries']} ID · {r['views']} · "
+                     f"{when(r['last_seen'], tz)}")
+    if len(rows) > 40:
+        lines.append(f"… yana {len(rows) - 40} ta")
+    lines += ["", "<i>Batafsil: tugmani bosing yoki /user CHAT_ID</i>"]
+    return clip("\n".join(lines))
+
+
+EVENT_NAMES = {"start": "birinchi marta kirdi", "id": "jamoa uladi", "view": "ochdi",
+               "error": "xato", "denied": "rad etildi", "feedback": "fikr yozdi"}
+
+
+def user_card(d: dict | None, tz: str = "Asia/Tashkent") -> str:
+    """`/user` — bitta foydalanuvchi: kim, qaysi jamoalarni ko'rgan, nima ochgan, so'nggi harakatlar."""
+    if not d:
+        return "Bunday foydalanuvchi topilmadi."
+    who = " ".join(x for x in (d["name"], f"@{d['username']}" if d["username"] else "") if x)
+    lines = [
+        f"<b>{esc(who or d['chat'])}</b>",
+        f"Chat ID: <code>{d['chat']}</code>",
+        f"Kirdi: {when(d['first_seen'], tz)} · oxirgi: {when(d['last_seen'], tz)}"
+        f" · faol kunlar: {d['days']}",
+        f"Hozirgi jamoa: <b>{esc(d['team'] or '—')}</b>"
+        + (f" (ID {d['entry_id']})" if d.get("entry_id") else "")
+        + (f" · {esc(d['manager'])}" if d.get("manager") else ""),
+    ]
+    extra = []
+    if d.get("league"):
+        extra.append(f"liga {d['league']}")
+    if d.get("goal"):
+        extra.append(f"maqsad top {big(d['goal'])}")
+    if extra:
+        lines.append("Tanlovlar: " + ", ".join(extra))
+    lines += ["", f"<b>Ko'rgan jamoalari — {len(d['entries'])}</b>"]
+    for e in d["entries"][-10:][::-1]:
+        lines.append(f"• {esc(e.get('team') or '—')} (ID {e.get('id')}) — {when(e.get('t'), tz)}")
+    lines += ["", f"<b>Bo'limlar — {d['views']} marta</b>"
+              + (f" · o'rtacha javob {d['avg_seconds']} s" if d.get("avg_seconds") is not None else "")]
+    lines += [f"• {esc(SECTION_NAMES.get(key, key))} — {n}" for key, n in d["sections"]] or ["• hali ochmagan"]
+    if d["feedback"]:
+        lines += ["", "<b>Fikrlari</b>"]
+        lines += [f"• {when(e.get('t'), tz)} — {esc((e.get('text') or '')[:200])}" for e in d["feedback"]]
+    if d["errors"]:
+        lines += ["", "<b>Xatolar</b>"]
+        lines += [f"• {when(e.get('t'), tz)} — {esc(SECTION_NAMES.get(e.get('key'), e.get('key')))}"
+                  f" ({esc(e.get('err'))})" for e in d["errors"]]
+    if d["recent"]:
+        lines += ["", "<b>So'nggi harakatlar</b>"]
+        for e in d["recent"]:
+            what = EVENT_NAMES.get(e.get("kind"), e.get("kind"))
+            if e.get("kind") in ("view", "error"):
+                what += f" {SECTION_NAMES.get(e.get('key'), e.get('key'))}"
+            if e.get("kind") in ("id", "view") and e.get("entry"):
+                what += f" · {e['entry']}"
+            lines.append(f"• {when(e.get('t'), tz)} — {esc(what)}")
     return clip("\n".join(lines))

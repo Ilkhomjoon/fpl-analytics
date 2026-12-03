@@ -35,7 +35,7 @@ from web import (captainview, chipsview, draftview, h2hview, paceview, rankview,
                  rivalsview, squadview, transferview)
 
 from . import render
-from .stats import Journal, summary
+from .stats import Journal, summary, user_detail, user_rows
 
 log = logging.getLogger("userbot")
 
@@ -75,6 +75,7 @@ WELCOME = (
 HELP = (
     "/menu — bo'limlar\n"
     "/id — jamoa ID ni almashtirish\n"
+    "/fikr — taklif yoki xato haqida yozish\n"
     "/help — shu yordam\n\n"
     "Bot ochiq ma'lumot bilan ishlaydi: tarkibingiz oxirgi deadline holatida "
     "ko'rinadi, shu turda qilgan transferlaringiz esa deadline'dan keyin."
@@ -253,9 +254,18 @@ class BotApp:
             return
         manager = " ".join(x for x in (entry.get("player_first_name"),
                                        entry.get("player_last_name")) if x)
+        # Har ulangan jamoa tarixda qoladi (bir kishi nechta ID ga qiziqdi — `/user`)
+        history = [e for e in (self.users.get(chat_id).get("entries") or []) if e.get("id") != entry_id]
+        history.append({"id": entry_id, "team": entry.get("name", ""), "t": int(time.time())})
+        first = not self.users.get(chat_id).get("entry_id")
         self.users.update(chat_id, entry_id=entry_id, team=entry.get("name", ""),
-                          manager=manager, league=0, goal=0, awaiting=False)
+                          manager=manager, league=0, goal=0, awaiting=False,
+                          entries=history[-30:])
         self.journal.add(chat_id, "id", entry=entry_id)
+        if first:
+            self.notify_admins(f"🆕 Yangi foydalanuvchi: {render.esc(self.label(chat_id))} — "
+                               f"<b>{render.esc(entry.get('name', ''))}</b> (ID {entry_id})",
+                               skip=chat_id)
         text, keyboard = self.menu(chat_id)
         self.send(chat_id, f"Ulandi: <b>{render.esc(entry.get('name', ''))}</b>"
                            f"{' — ' + render.esc(manager) if manager else ''}.\n\n{text}", keyboard)
@@ -416,11 +426,15 @@ class BotApp:
             try:
                 text, keyboard = self.build(key, user, arg, fresh)
                 self.journal.add(chat_id, "view", key=key, entry=user.get("entry_id"),
-                                 arg=arg or None, ms=int((time.time() - started) * 1000))
+                                 arg=arg or None, ms=int((time.time() - started) * 1000),
+                                 mode="matn" if as_text else None)
             except Exception as exc:
                 log.exception("%s bo'limi (chat %s)", key, chat_id)
                 self.journal.add(chat_id, "error", key=key, entry=user.get("entry_id"),
                                  err=type(exc).__name__)
+                self.notify_admins(f"⚠️ Xato: {render.esc(TITLES.get(key, key))} — "
+                                   f"<code>{render.esc(type(exc).__name__)}</code> · "
+                                   f"{render.esc(self.label(chat_id))}", skip=chat_id)
                 text = (f"<b>{title}</b>\n\nHisoblashda xato: "
                         f"<code>{render.esc(type(exc).__name__)}</code>. Birozdan keyin qayta urining.")
                 keyboard = self.back(key if key not in ("duel", "h2hgw") else "")
@@ -449,6 +463,9 @@ class BotApp:
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
         self.touch(chat_id, message.get("from") or {})
         user = self.users.get(chat_id)
+        if command and command != "/fikr" and user.get("feedback"):
+            self.users.update(chat_id, feedback=False)     # boshqa buyruq — fikr kutish bekor
+            user = self.users.get(chat_id)
 
         if command == "/start":
             if user.get("entry_id"):
@@ -467,19 +484,73 @@ class BotApp:
                 self.send(chat_id, "Yangi jamoa ID ni yuboring (raqam yoki havola).")
         elif command == "/help":
             self.send(chat_id, HELP)
+        elif command == "/fikr":
+            self.feedback(chat_id, text[len(command):].strip())
+        elif command in ("/users", "/user") and str(chat_id) in self.admins:
+            rest = text[len(command):].strip()
+            if command == "/user" and rest:
+                self.send(chat_id, *self.user_view(rest))
+            else:
+                self.send(chat_id, *self.users_view())
         elif command == "/stats":
             if str(chat_id) in self.admins:
-                self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data)))
+                self.send(chat_id, render.stats(summary(self.journal.read(), self.users.data)),
+                          {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
+                                                 "callback_data": "ul"}]]})
             else:
                 self.send(chat_id, "Bu buyruq faqat adminlar uchun. Admin bo'lish uchun "
                                    "<code>config.yaml</code> ga qo'shing va botni qayta ishga "
                                    f"tushiring:\n<code>bot_admin_chats: [{chat_id}]</code>")
         elif command:
             self.send(chat_id, "Bunday buyruq yo'q.\n\n" + HELP)
+        elif user.get("feedback"):                 # /fikr dan keyingi xabar — fikr matni
+            self.feedback(chat_id, text)
         elif ENTRY_URL.search(text) or re.fullmatch(r"\d{1,9}", text):
             self.set_entry(chat_id, text)
         else:
             self.send(chat_id, "Tushunmadim. /menu — bo'limlar, /id — jamoa ID.")
+
+    # ---------------------------------------------------------------- admin
+    def label(self, chat_id) -> str:
+        """Foydalanuvchining qisqa nomi: @username, bo'lmasa ismi, bo'lmasa chat ID."""
+        u = self.users.get(chat_id)
+        return (f"@{u['username']}" if u.get("username") else u.get("name")) or str(chat_id)
+
+    def notify_admins(self, text: str, skip=None) -> None:
+        """Adminlarga qisqa xabar (yangi foydalanuvchi, xato, fikr). Xato bo'lsa — jim."""
+        for admin in self.admins:
+            if str(admin) == str(skip):
+                continue
+            try:
+                self.send(admin, text)
+            except Exception:
+                log.exception("adminga xabar ketmadi")
+
+    def feedback(self, chat_id, text: str) -> None:
+        """`/fikr matn` yoki `/fikr` dan keyingi xabar: jurnalga yoziladi va adminlarga boradi."""
+        if not text:
+            self.users.update(chat_id, feedback=True)
+            self.send(chat_id, "Fikringizni bitta xabar qilib yozing — nima yoqdi, nima "
+                               "tushunarsiz yoki xato. Adminlarga yetkaziladi.")
+            return
+        self.users.update(chat_id, feedback=False)
+        self.journal.add(chat_id, "feedback", text=text[:1000])
+        self.notify_admins(f"💬 Fikr — {render.esc(self.label(chat_id))} "
+                           f"(<code>{chat_id}</code>):\n{render.esc(text[:1000])}", skip=None)
+        self.send(chat_id, "Rahmat, fikringiz yetkazildi.")
+
+    def users_view(self) -> tuple[str, dict]:
+        rows = user_rows(self.journal.read(), self.users.data)
+        buttons = [{"text": (r["username"] and "@" + r["username"] or r["name"] or r["chat"])[:22],
+                    "callback_data": f"us:{r['chat']}"} for r in rows[:30]]
+        keyboard = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+        keyboard.append([{"text": "📊 Statistika", "callback_data": "st"}])
+        return render.users_list(rows, self.cfg.timezone), {"inline_keyboard": keyboard}
+
+    def user_view(self, chat) -> tuple[str, dict]:
+        detail = user_detail(self.journal.read(), self.users.data, str(chat).strip())
+        keyboard = {"inline_keyboard": [[{"text": "◀ Foydalanuvchilar", "callback_data": "ul"}]]}
+        return render.user_card(detail, self.cfg.timezone), keyboard
 
     def touch(self, chat_id, sender: dict) -> None:
         """Kim ekanini (Telegram ismi) va qachon kelganini eslab qoladi — `/stats` uchun."""
@@ -516,7 +587,19 @@ class BotApp:
             self.delete(chat_id, message_id)
             message_id = None
 
-        if data == "m":
+        if data in ("ul", "st") or data.startswith("us:"):      # admin ko'rinishlari
+            if str(chat_id) not in self.admins:
+                return
+            if data == "ul":
+                self.edit(chat_id, message_id, *self.users_view())
+            elif data == "st":
+                self.edit(chat_id, message_id,
+                          render.stats(summary(self.journal.read(), self.users.data)),
+                          {"inline_keyboard": [[{"text": "👥 Foydalanuvchilar",
+                                                 "callback_data": "ul"}]]})
+            else:
+                self.edit(chat_id, message_id, *self.user_view(data[3:]))
+        elif data == "m":
             self.edit(chat_id, message_id, *self.menu(chat_id))
         elif data == "id":
             self.users.update(chat_id, awaiting=True)

@@ -37,6 +37,7 @@ DESCRIPTION = (
 COMMANDS = [
     {"command": "menu", "description": "Bo'limlar"},
     {"command": "id", "description": "Jamoa ID ni almashtirish"},
+    {"command": "fikr", "description": "Taklif yoki xato haqida yozish"},
     {"command": "help", "description": "Yordam"},
 ]
 

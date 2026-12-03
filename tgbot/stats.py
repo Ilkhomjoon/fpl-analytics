@@ -98,7 +98,76 @@ def summary(events: list[dict], users: dict[str, dict], now: float | None = None
                               key=lambda x: -x[1])[:8],
         "entries_seen": len({x for s in entries.values() for x in s}),
         "top": [(who(c), n) for c, n in per_chat.most_common(8)],
+        # Voronka: kirdi → jamoa uladi → bo'lim ochdi → boshqa kuni qaytdi
+        "funnel": {"started": len(users),
+                   "connected": sum(1 for u in users.values() if u.get("entries") or u.get("entry_id")),
+                   "viewed": len(per_chat),
+                   "returned": sum(1 for d in days.values() if len(d) >= 2)},
+        # So'nggi 7 kun: har kuni nechta kishi va nechta bo'lim ochish (eng eskisi birinchi)
+        "daily": [{"ago": k,
+                   "users": len({e["chat"] for e in events if e.get("kind") != "denied"
+                                 and now - (k + 1) * DAY < e.get("t", 0) <= now - k * DAY}),
+                   "views": sum(1 for e in views
+                                if now - (k + 1) * DAY < e.get("t", 0) <= now - k * DAY)}
+                  for k in range(6, -1, -1)],
+        # Tezlik: bo'lim bo'yicha o'rtacha va eng sekin javob (soniya; keshdan kelganlari ham kiradi)
+        "speed": sorted(((key, round(sum(ms) / len(ms) / 1000, 1), round(max(ms) / 1000, 1), len(ms))
+                         for key, ms in _timings(views).items()), key=lambda x: -x[1])[:6],
+        "modes": Counter(e.get("mode", "rasm") for e in views),
+        "popular_entries": Counter(e["entry"] for e in views if e.get("entry")).most_common(5),
+        "feedback": sum(1 for e in events if e.get("kind") == "feedback"),
         "recent": [who(c) for c, _ in sorted(
             users.items(), key=lambda kv: -(kv[1].get("first_seen") or 0))[:8]],
         "since": min((e.get("t", now) for e in events), default=None),
+    }
+
+
+def _timings(views: list[dict]) -> dict[str, list[int]]:
+    out: dict[str, list[int]] = defaultdict(list)
+    for e in views:
+        if e.get("ms") is not None:
+            out[e.get("key", "?")].append(e["ms"])
+    return out
+
+
+def user_rows(events: list[dict], users: dict[str, dict]) -> list[dict]:
+    """Har foydalanuvchi bir qator — `/users` ro'yxati uchun; eng so'nggi faol birinchi."""
+    views = Counter(e["chat"] for e in events if e.get("kind") == "view")
+    rows = []
+    for chat, u in users.items():
+        rows.append({
+            "chat": chat, "name": u.get("name") or "", "username": u.get("username") or "",
+            "team": u.get("team") or "", "entry_id": u.get("entry_id"),
+            "entries": len(u.get("entries") or ([u["entry_id"]] if u.get("entry_id") else [])),
+            "views": views.get(chat, 0),
+            "first_seen": u.get("first_seen"), "last_seen": u.get("last_seen"),
+        })
+    return sorted(rows, key=lambda r: -(r["last_seen"] or 0))
+
+
+def user_detail(events: list[dict], users: dict[str, dict], chat) -> dict | None:
+    """Bitta foydalanuvchining to'liq surati: kim, qaysi jamoalar, nima ochgan, qachon."""
+    chat = str(chat)
+    u = users.get(chat)
+    if u is None:
+        return None
+    mine = [e for e in events if e.get("chat") == chat]
+    views = [e for e in mine if e.get("kind") == "view"]
+    entries = list(u.get("entries") or [])
+    if not entries and u.get("entry_id"):          # jurnaldan oldin ulangan jamoa
+        entries = [{"id": u["entry_id"], "team": u.get("team", ""), "t": u.get("first_seen")}]
+    timed = [e["ms"] for e in views if e.get("ms") is not None]
+    return {
+        "chat": chat, "name": u.get("name") or "", "username": u.get("username") or "",
+        "team": u.get("team") or "", "manager": u.get("manager") or "",
+        "entry_id": u.get("entry_id"), "league": u.get("league") or 0, "goal": u.get("goal") or 0,
+        "first_seen": u.get("first_seen"), "last_seen": u.get("last_seen"),
+        "entries": entries,
+        "days": len({int(e.get("t", 0)) // DAY for e in mine if e.get("kind") != "denied"}),
+        "views": len(views),
+        "sections": Counter(e.get("key", "?") for e in views).most_common(),
+        "errors": [e for e in mine if e.get("kind") == "error"][-5:],
+        "feedback": [e for e in mine if e.get("kind") == "feedback"][-5:],
+        "avg_seconds": round(sum(timed) / len(timed) / 1000, 1) if timed else None,
+        "recent": mine[-12:][::-1],
     }
