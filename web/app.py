@@ -266,6 +266,22 @@ def create_app(cfg: Config | None = None, client=None, demo: bool = False) -> Fl
     def index():
         return send_from_directory(STATIC, "index.html")
 
+    @app.get("/kit/<name>.png")
+    def kit(name: str):
+        """Klub futbolkasi (`/kit/43.png`, darvozabon — `/kit/43_1.png`).
+
+        FPL dan bir marta yuklanib keshda turadi (`tgbot/kits.py`). O'chiq yoki
+        yuklanmagan bo'lsa 404 — sahifa pozitsiya rangidagi futbolkani chizadi.
+        """
+        import re
+        from tgbot import kits
+        path = kits.fetch(name) if re.fullmatch(r"\d{1,4}(_1)?", name) else None
+        if path is None:
+            return jsonify({"error": "futbolka yo'q"}), 404
+        resp = send_from_directory(path.parent, path.name)
+        resp.headers["Cache-Control"] = "public, max-age=604800"
+        return resp
+
     @app.get("/static/<path:name>")
     def static_file(name: str):
         return send_from_directory(STATIC, name)

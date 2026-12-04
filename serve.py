@@ -39,6 +39,11 @@ def main() -> int:
 
     cfg = Config.load(args.config)
     app = create_app(cfg, demo=args.demo)
+    # Klub futbolkalari FPL dan bir marta yuklanib, keshda saqlanadi (demo rejimda — yo'q)
+    if not args.demo:
+        from pathlib import Path
+        from tgbot import kits
+        kits.DIR = Path(cfg.cache_dir) / "shirts"
 
     url = f"http://{'127.0.0.1' if args.host == '0.0.0.0' else args.host}:{args.port}"
     if args.host == "0.0.0.0":

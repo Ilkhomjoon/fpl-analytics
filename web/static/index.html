@@ -349,6 +349,27 @@
     background:rgba(255,255,255,.92); color:#1c2433; font-weight:600;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
+  /* Klub futbolkasi (rasmning yuqori qismi) va ism ostidagi qator: kutilma + raqib */
+  .pc .kitw{position:relative; display:block; height:62px; overflow:hidden}
+  .pc .kitw img{display:block; width:72px; height:auto; margin:0 auto;
+    filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))}
+  .pc .kitw.none img{display:none}
+  .pc .kitw.none::before{
+    content:""; position:absolute; left:50%; bottom:0; width:62px; height:56px; transform:translateX(-50%);
+    clip-path:polygon(0 24%,24% 0,39% 0,50% 13%,61% 0,76% 0,100% 24%,86% 43%,78% 35%,78% 100%,22% 100%,22% 35%,14% 43%);
+    background:linear-gradient(180deg,rgba(255,255,255,.26) 0,rgba(255,255,255,0) 38%),
+               linear-gradient(180deg,var(--pc),color-mix(in srgb,var(--pc) 62%,#000));
+  }
+  .pc .nm{margin-top:0}
+  .pc .pcb{display:flex; align-items:stretch; border-radius:0 0 6px 6px; overflow:hidden}
+  .pc .xp{flex:0 0 auto; display:flex; align-items:center; padding:2px 6px 3px; background:#06281a; color:#01e45c;
+    font-size:11.5px; font-weight:800; font-variant-numeric:tabular-nums}
+  .pc .pcb .fx{flex:1 1 auto; min-width:0; border-radius:0}
+  @media (max-width:560px){                /* telefonda raqib nomi sig'sin */
+    .pc .xp{padding:2px 4px !important; font-size:12.5px !important}
+    .pc .pcb .fx{padding:2px 2px 3px !important; font-size:9.5px !important; letter-spacing:-.02em}
+    .pc .kitw{height:54px} .pc .kitw img{width:62px}
+  }
   .pc .fx.easy{background:#d6f5e3; color:#0a6a43}
   .pc .fx.hard{background:#ffdede; color:#a32626}
   .pc .bdg{
@@ -755,7 +776,9 @@
   html[data-skin="arena"] .pc .nm{margin-top:3px; background:var(--navy); color:#fff;
     font-family:var(--display); font-size:15px; font-weight:700; letter-spacing:.04em;
     text-transform:uppercase; padding:3px 7px 2px; border-radius:7px 7px 0 0}
-  html[data-skin="arena"] .pc .fx{font-size:10.5px; font-weight:700; border-radius:0 0 7px 7px; padding:2px 6px 3px}
+  html[data-skin="arena"] .pc .fx{font-size:10.5px; font-weight:700; border-radius:0; padding:2px 6px 3px}
+  html[data-skin="arena"] .pc .pcb{border-radius:0 0 7px 7px}
+  html[data-skin="arena"] .pc .xp{font-family:var(--display); font-size:15px; line-height:1.1; padding:2px 7px}
   html[data-skin="arena"] .pc .bdg{z-index:2; top:-3px; right:calc(50% - 42px); min-width:20px; height:20px;
     background:var(--neon); color:#03200f; border-color:var(--navy); font-family:var(--display); font-size:13px}
   html[data-skin="arena"] .pc .bdg.warn{left:calc(50% - 42px); right:auto; background:#f5b301; color:#201600}
@@ -938,7 +961,8 @@ const n1 = (v) => (v ?? 0).toFixed(1);
 // Kutilayotgan ochko yaxlit ko'rsatiladi: FPL da ochko butun son, 6.4 va 6.2
 // orasidagi farq esa modelning aniqligidan (±2.7) ancha kichik. Aniq qiymat
 // o'yinchi tafsilotida (EV qismlari) qoladi.
-const ev0 = (v) => String(Math.round(v ?? 0));
+// Kutilayotgan ochko — bir kasr bilan (4.6): yaxlitlangan 5 ko'p o'yinchini bir xil ko'rsatardi
+const ev0 = (v) => (v ?? 0).toFixed(1);
 const signed = (v, d = 1) => (v > 0 ? "+" : "") + Number(v).toFixed(d);
 const big = (v) => v ? v.toLocaleString("ru") : "—";
 const store = {
@@ -1331,20 +1355,29 @@ function badges(p){
   return cap + pen + sp + ban + flag;
 }
 
+// Klub futbolkasi (FPL dagidek). Rasm bo'lmasa yoki yuklanmasa — pozitsiya rangidagi chizilgani.
+function kitHtml(p){
+  if (!p.team_code) return '<span class="kitw none"></span>';
+  const gk = posOf(p) === 1 ? "_1" : "";
+  return `<span class="kitw"><img src="/kit/${p.team_code}${gk}.png" alt="" loading="lazy"
+    onerror="this.parentNode.classList.add('none')"></span>`;
+}
+
 function pitchCard(ctx, p){
   const fx = p.fixture || {};
   // Maydonda qisqa matn: raqib (yoki jamoa) va qiyinlik rangi
   const line = fx.opponent
     ? `<span class="fx ${diffClass(fx.eff_fdr)}">${esc(fx.opponent)}</span>`
-    : `<span class="fx">${esc(p.team_short || p.team || "")} · ${n1(p.price)}</span>`;
+    : `<span class="fx">${n1(p.price)}m</span>`;
   const cap = p.is_captain ? '<span class="bdg">C</span>' : (p.is_vice ? '<span class="bdg">V</span>' : "");
   const flag = (p.status && p.status !== "a")
     ? `<span class="bdg ${p.status === "d" ? "warn" : "bad"}">!</span>`
     : ((p.p_start ?? 100) < 60 ? '<span class="bdg warn">?</span>' : "");
   return `<button class="pc p${posOf(p)}" data-ctx="${ctx}" data-el="${p.element}"
       title="${esc(p.name)} — EV ${n1(p.ev)}">
-    ${cap}${flag}<span class="ev">${ev0(p.ev)}</span>
-    <span class="nm">${esc(p.name)}</span>${line}</button>`;
+    ${cap}${flag}${kitHtml(p)}
+    <span class="nm">${esc(p.name)}</span>
+    <span class="pcb"><b class="xp">${n1(p.ev)}</b>${line}</span></button>`;
 }
 
 function pitchHtml(ctx, players){

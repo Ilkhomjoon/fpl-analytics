@@ -32,7 +32,10 @@ _memory: dict[tuple, Image.Image | None] = {}
 _lock = threading.Lock()
 
 
-def _load(name: str) -> Image.Image | None:
+def fetch(name: str) -> Path | None:
+    """Futbolka faylining yo'li (`43` yoki `43_1`); kerak bo'lsa FPL dan yuklab oladi."""
+    if DIR is None:
+        return None
     path = DIR / f"{name}.png"
     if not path.is_file():
         try:
@@ -46,6 +49,13 @@ def _load(name: str) -> Image.Image | None:
         except (requests.exceptions.RequestException, OSError) as exc:
             log.warning("futbolka yuklanmadi (%s): %s", name, type(exc).__name__)
             return None
+    return path
+
+
+def _load(name: str) -> Image.Image | None:
+    path = fetch(name)
+    if path is None:
+        return None
     try:
         return Image.open(path).convert("RGBA")
     except Exception as exc:                        # buzilgan fayl — keyingi safar qayta yuklansin

@@ -318,6 +318,7 @@ def build(client, cfg, entry_id: int, world: World | None = None) -> dict:
             "full_name": " ".join(x for x in (
                 element.get("first_name"), element.get("second_name")) if x),
             "team": team_ratings[profile.team].short,
+            "team_code": element.get("team_code"),      # klub futbolkasi rasmi uchun
             "team_position": team_ratings[profile.team].position,
             "pos": profile.position,
             "pos_short": POS_SHORT.get(profile.position, "?"),

@@ -583,7 +583,11 @@ Tartib bo'yicha, eng foydalisidan:
   saytidan bir marta yuklanib `data/cache/shirts/` da qoladi; yuklanmasa —
   pozitsiya rangidagi chizilgan futbolka. Kutilayotgan ochko **kasrda** (4.6) va
   futbolka ustida emas, ism ostidagi plastinkada, yonida raqib: ustidagi yaxlit
-  raqamni sinovchilar futbolka raqami deb o'qigan. Rasmlar repoga qo'yilmaydi
+  raqamni sinovchilar futbolka raqami deb o'qigan. Web sahifadagi maydon ham
+  shunday (`/kit/<kod>.png` yo'li o'sha keshdan beradi; `serve.py` va
+  `userbot.py` `kits.DIR` ni yoqadi, testlarda o'chiq). Kutilayotgan ochko
+  **hamma joyda kasrda** (`ev0` — nomi qolgan, endi bir kasr): sayt, bot
+  matnlari va kartalar. Rasmlar repoga qo'yilmaydi
   (Premier Liga va klublar mulki) — pullik xizmatga o'tishdan oldin bu savol
   alohida ko'rib chiqilsin.
   «Jamoam» kartasidagi «C» — **tavsiya etilgan** kapitan (jami ochko shunga

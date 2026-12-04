@@ -25,7 +25,8 @@ def esc(value) -> str:
 
 
 def ev0(value) -> str:
-    return str(round(value or 0))
+    """Kutilayotgan ochko — bir kasr bilan (4.6); yaxlit raqam o'yinchilarni ajratmasdi."""
+    return f"{value or 0:.1f}"
 
 
 def signed(value, digits: int = 1) -> str:

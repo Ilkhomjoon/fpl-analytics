@@ -29,7 +29,7 @@ DEEPEN_PER_POSITION = 12
 
 
 def _row(p, in_xi: bool, captain_id: int, order: int = 0,
-         teams: dict | None = None) -> dict:
+         teams: dict | None = None, codes: dict | None = None) -> dict:
     pr = p.ev.profile
     return {
         "element": p.element,
@@ -37,6 +37,7 @@ def _row(p, in_xi: bool, captain_id: int, order: int = 0,
         "team": pr.team,
         # Qisqa nom shu yerdan keladi — sahifa boshqa bo'limga bog'liq bo'lmasin
         "team_short": (teams or {}).get(pr.team, ""),
+        "team_code": (codes or {}).get(pr.team),    # klub futbolkasi rasmi uchun
         "pos": pr.position,
         "pos_short": POS_SHORT.get(pr.position, "?"),
         "price": round(pr.price, 1),
@@ -94,7 +95,8 @@ def build(client, cfg, entry_id: int = 0, budget: float | None = None,
     cap_id = built.captain.element if built.captain else 0
     order = {p.element: i + 1 for i, p in enumerate(built.bench)}
     xi_ids = {p.element for p in built.xi}
-    rows = [_row(p, p.element in xi_ids, cap_id, order.get(p.element, 0), teams)
+    codes = {t["id"]: t.get("code") for t in world.bootstrap.get("teams", [])}
+    rows = [_row(p, p.element in xi_ids, cap_id, order.get(p.element, 0), teams, codes)
             for p in built.players]
     rows.sort(key=lambda r: (not r["in_xi"], r["bench_order"], r["pos"], -r["ev"]))
 

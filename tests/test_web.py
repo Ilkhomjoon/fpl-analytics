@@ -946,3 +946,17 @@ def test_teng_orinli_katta_ligada_ozingiz_qoshilasiz(monkeypatch):
     me = [e for e in got if e.entry == 77]
     assert me and me[0].name == "Mening jamoam" and me[0].total == 765 and me[0].rank == 500
     assert len(got) == 2 * rivalsview.NEIGHBOUR_SPAN + 1        # butun sahifa emas
+
+
+def test_futbolka_yoli_faqat_togri_nom_va_keshdan(tmp_path, monkeypatch):
+    """`/kit/43.png` keshdagi rasmni beradi; o'chiq bo'lsa yoki nom noto'g'ri bo'lsa — 404."""
+    from tgbot import kits
+    app = create_app(Config(), demo=True)
+    web = app.test_client()
+    assert web.get("/kit/43.png").status_code == 404           # kits.DIR berilmagan
+    monkeypatch.setattr(kits, "DIR", tmp_path)
+    (tmp_path / "43.png").write_bytes(b"\x89PNG-test")
+    got = web.get("/kit/43.png")
+    assert got.status_code == 200 and got.data == b"\x89PNG-test"
+    assert web.get("/kit/abc.png").status_code == 404
+    assert web.get("/kit/43_2.png").status_code == 404
