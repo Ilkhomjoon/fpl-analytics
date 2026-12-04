@@ -267,8 +267,11 @@ def estimate_free_transfers(history: dict, event: int) -> int:
     chips = {c.get("event"): c.get("name") for c in history.get("chips", [])}
     ft = 1
     for ev in range(1, max(1, int(event or 1)) + 1):
-        if ev > 1:
-            ft = min(5, ft + 1)             # har tur boshida bitta qo'shiladi
+        # Har tur boshida bitta qo'shiladi — wildcard/free hit turidan keyin EMAS:
+        # chip saqlangan transferlarni asraydi, lekin o'sha tur uchun yangisi
+        # berilmaydi (715763: GW6 da wildcard, model 4 der edi, serverda 3).
+        if ev > 1 and chips.get(ev - 1) not in ("wildcard", "freehit"):
+            ft = min(5, ft + 1)
         # wildcard/free hit ishlatilgan turda FT sarflanmaydi
         if chips.get(ev) in ("wildcard", "freehit"):
             continue
@@ -295,10 +298,11 @@ def load_squad(
         transfers_info = my_team.get("transfers") or {}
         bank = (transfers_info.get("bank") or 0) / 10.0
         api_value = (transfers_info.get("value") or 0) / 10.0
-        # FT ni aniqlash. `limit` va `made` ning ma'nosi FPL hujjatlarida
-        # yozilmagan va ular har doim ham kutilgandek to'ldirilmaydi.
-        # `status` esa ANIQ: "cost" — keyingi transfer ochko turadi, ya'ni
-        # tekin transfer QOLMAGAN. Shuning uchun u hal qiluvchi bo'ladi.
+        # FT ni aniqlash: `limit − made`. `status: "cost"` — "tekin transfer
+        # qolmagan" degani EMAS, u faqat rejimni bildiradi (cheksiz emas, limitdan
+        # oshgani ochko turadi). Haqiqiy javob (GW13, 3 ta tekin transfer bor):
+        #   {"cost": 4, "status": "cost", "limit": 3, "made": 0}
+        # Avval "cost" hal qiluvchi edi va 3 ta FT 0 bo'lib chiqardi.
         limit = transfers_info.get("limit")
         made = int(transfers_info.get("made") or 0)
         status = str(transfers_info.get("status") or "").lower()
@@ -310,9 +314,7 @@ def load_squad(
         else:
             unlimited = False
             free_transfers = max(0, int(limit) - made)
-            if status == "cost":
-                free_transfers = 0              # server aniq aytdi: tekin yo'q
-            elif status == "free" and free_transfers == 0:
+            if status == "free" and free_transfers == 0:
                 free_transfers = 1              # aksincha holat ham bo'lishi mumkin
         chips_available = [
             c["name"] for c in (my_team.get("chips") or [])

@@ -393,12 +393,13 @@ def test_qolda_berilgan_ft_serverni_bosib_ketmaydi(world):
     assert squad.override_used is True
 
 
-def test_status_cost_bolsa_tekin_transfer_yoq(world):
-    """`status` hal qiluvchi: "cost" — keyingi transfer ochko turadi.
+def test_status_cost_tekin_transferni_nolga_tushirmaydi(world):
+    """`status: "cost"` — rejim belgisi, "tekin transfer yo'q" degani emas.
 
-    Haqiqiy holat: `limit` 2 turgan, `made` esa 0 kelgan, ammo foydalanuvchida
-    tekin transfer qolmagan edi. `limit - made` bunda 2 beradi va model hit ni
-    umuman ko'rsatmaydi. `status` esa aniq javob beradi.
+    Haqiqiy javob (jamoa 715763, GW13 — FPL da 3 ta tekin transfer turgan):
+        {"cost": 4, "status": "cost", "limit": 3, "made": 0}
+    Avval "cost" hal qiluvchi deb olingan va sahifa 0 FT, har transferga −4
+    ko'rsatgan. To'g'risi — `limit − made`.
     """
     from fplbrain.squad import load_squad
 
@@ -416,9 +417,9 @@ def test_status_cost_bolsa_tekin_transfer_yoq(world):
         return C()
 
     squad = load_squad(
-        client({"limit": 2, "made": 0, "status": "cost", "cost": 4, "bank": 0}),
+        client({"limit": 3, "made": 0, "status": "cost", "cost": 4, "bank": 1}),
         world["cfg"], 1, 3, ev, by_id)
-    assert squad.free_transfers == 0
+    assert squad.free_transfers == 3
     assert squad.transfers_status == "cost"
     assert squad.transfers_cost == 4
 
@@ -482,6 +483,13 @@ def test_ft_taxmini_shu_turdagi_transferni_hisobga_oladi():
     tarix["current"][2]["event_transfers"] = 8
     tarix["chips"] = [{"event": 3, "name": "wildcard"}]
     assert estimate_free_transfers(tarix, 3) == 3
+
+    # wildcard/free hit turidan KEYIN yangi transfer qo'shilmaydi (saqlangani qoladi).
+    # Haqiqiy tarix: jamoa 715763, GW6 da wildcard — GW14 uchun serverda 3 ta.
+    qilingan = [0, 0, 2, 1, 0, 0, 0, 2, 1, 0, 2, 1, 0]
+    haqiqiy = {"current": [{"event": i + 1, "event_transfers": n} for i, n in enumerate(qilingan)],
+               "chips": [{"event": 3, "name": "3xc"}, {"event": 6, "name": "wildcard"}]}
+    assert estimate_free_transfers(haqiqiy, 13) == 3
 
 
 # ---------------------------------------------------------------- transferlar

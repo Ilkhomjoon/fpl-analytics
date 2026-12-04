@@ -339,7 +339,8 @@ Har biri haqiqatan sodir bo'lgan va test bilan qulflangan.
 | 3 | DefCon ga qiyinlik to'g'ri ta'sir qiladi | **Teskari**: qiyin o'yin = ko'proq CBIT |
 | 4 | Bitta qiyinlik raqami hamma pozitsiyaga | Himoya va hujum uchun **alohida** |
 | 5 | `free_transfers_override` serverni bosib ketadi | Faqat **login yo'q** bo'lganda |
-| 6 | FT = `limit` | `limit − made`, `status == "cost"` esa hal qiluvchi |
+| 6 | FT = `limit`; keyin: `status == "cost"` ⇒ FT 0 | `limit − made`. `status: "cost"` — faqat rejim (cheksiz emas), "tekin yo'q" degani EMAS: `{"limit": 3, "made": 0, "status": "cost"}` da 3 ta FT bor (715763, GW13 — sahifa 0 ko'rsatgan) |
+| 23 | Loginsiz FT taxmini: har tur +1 | Wildcard/Free Hit turidan **keyin** +1 berilmaydi (saqlangani qoladi) — aks holda bittaga ko'p chiqadi |
 | 7 | Jamoa qiymati = o'zim hisoblagan | FPL ning `value` i, bankni qo'shish kerakmi — **tekshiriladi** |
 | 8 | 11 lik EV kapitansiz | Kapitan **ikkilanadi** (~5 ochko farq) |
 | 9 | Bonus — tekis o'rtacha | Voqeaga bog'liq |
