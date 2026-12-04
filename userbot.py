@@ -34,6 +34,11 @@ def main() -> int:
     else:
         client = FplClient(cfg.cache_dir, cfg.cache_ttl_seconds, cfg.request_delay,
                            cfg.max_workers)
+    # Klub futbolkalari FPL dan bir marta yuklanib, keshda saqlanadi (demo rejimda — yo'q)
+    if not args.demo:
+        from pathlib import Path
+        from tgbot import kits
+        kits.DIR = Path(cfg.cache_dir) / "shirts"
     try:
         return BotApp(cfg, client).run()
     except KeyboardInterrupt:

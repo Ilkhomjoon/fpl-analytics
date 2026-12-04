@@ -712,3 +712,30 @@ def test_oxirgi_foydalanish_faqat_bolim_ochishdan():
     assert "Oxirgi foydalanish" in render.stats(s) and "Chiplar" in render.stats(s)
     assert "hali bo'lim ochmagan" in render.user_card(user_detail(events, users, 2))
     assert summary([], users)["last_use"] is None
+
+
+def test_klub_futbolkasi_keshdan_olinadi_bolmasa_chizilgani(tmp_path, monkeypatch):
+    """Futbolka faqat `kits.DIR` berilganda; tarmoq ishlamasa karta baribir chiziladi."""
+    from PIL import Image
+    from tgbot import cards, kits
+    monkeypatch.setattr(kits, "_memory", {})
+    assert kits.DIR is None and kits.kit(43) is None             # testlarda o'chiq — tarmoqqa chiqilmaydi
+
+    monkeypatch.setattr(kits, "DIR", tmp_path)
+    Image.new("RGBA", (220, 290), (200, 0, 0, 255)).save(tmp_path / "43.png")
+    shirt = kits.kit(43)
+    assert shirt is not None and shirt.width == 124 and shirt.height < 124   # yuqori qismi kesilgan
+
+    def offline(*a, **k):
+        raise kits.requests.exceptions.ConnectionError()
+    monkeypatch.setattr(kits.requests, "get", offline)
+    assert kits.kit(99) is None and kits.kit(43, gk=True) is None
+
+    row = {"name": "Saka", "pos": 3, "pos_short": "YAR", "team": "ARS", "ev": 4.64, "in_xi": True,
+           "fixture": {"opponent": "TOT(m)", "eff_fdr": 3.0}}
+    players = [dict(row, name=f"P{i}", pos=1 + i % 4) for i in range(11)]
+    players += [dict(row, name=f"B{i}", in_xi=False, team="XXX") for i in range(4)]
+    png = cards.squad({"players": players, "event": 14, "xi_ev": 50.3, "formation": "3-4-3",
+                       "bank": 0.1, "free_transfers": 3, "squad_ev": 56.5, "_codes": {"ARS": 43}})
+    assert png and png[:4] == b"\x89PNG"
+    assert cards.ev1(4.64) == "4.6" and cards.ev1(None) == "0.0"

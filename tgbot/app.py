@@ -366,6 +366,15 @@ class BotApp:
         self.cache[cache_key] = (time.time(), text, keyboard)
         return text, keyboard
 
+    def team_codes(self) -> dict:
+        """Klubning qisqa nomi → FPL kodi (futbolka rasmi shu kod bilan nomlangan)."""
+        try:
+            return {t["short_name"]: t["code"] for t in self.client.bootstrap().get("teams", [])
+                    if t.get("short_name") and t.get("code")}
+        except Exception as exc:
+            log.warning("klub kodlari olinmadi: %s", exc)
+            return {}
+
     def _card(self, cache_key: tuple, name: str, payload: dict, caption: str, *args) -> None:
         """Bo'limning rasm ko'rinishini chizib saqlaydi. Chizilmasa — bo'lim matnda qoladi."""
         self.photos.pop(cache_key, None)
@@ -373,6 +382,9 @@ class BotApp:
         team = self.team_names.get(cache_key[1]) if name not in ("h2h", "h2h_round", "draft") else ""
         if team and isinstance(payload, dict) and not payload.get("error"):
             payload = dict(payload, _team=team)
+        # Maydonli kartalarda klub futbolkasi chiziladi — buning uchun klub kodi kerak
+        if name in ("squad", "draft") and isinstance(payload, dict) and not payload.get("error"):
+            payload = dict(payload, _codes=self.team_codes())
         try:
             from . import cards
             png = getattr(cards, name)(payload, *args)

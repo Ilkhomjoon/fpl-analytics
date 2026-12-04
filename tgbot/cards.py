@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import render
+from . import kits, render
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 FONTS = ASSETS / "fonts"
@@ -344,6 +344,7 @@ def rivals(p: dict) -> bytes | None:
 SHIRT = ((0, .24), (.24, 0), (.39, 0), (.50, .13), (.61, 0), (.76, 0), (1, .24),
          (.86, .43), (.78, .35), (.78, 1), (.22, 1), (.22, .35), (.14, .43))
 PITCH_A, PITCH_B = (14, 107, 59), (11, 93, 51)
+SHIRT_H = 100             # futbolka uchun joy balandligi (klub formasi yoki chizilgani)
 
 
 @lru_cache(maxsize=16)
@@ -366,31 +367,42 @@ def _badge(draw: ImageDraw.ImageDraw, cx: float, cy: float, text: str, fill, ink
     draw.text((cx, cy), text, font=_font("display", 24, 800), fill=ink, anchor="mm")
 
 
+def ev1(value) -> str:
+    """Kutilayotgan ochko — bitta kasr bilan (4.6): yaxlitlangan 5 ko'p o'yinchini bir xil qilardi."""
+    return f"{value or 0:.1f}"
+
+
 def _player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dict,
-            cell: int, captain: str = "") -> None:
-    """Maydondagi o'yinchi: futbolka (raqami — kutilayotgan ochko), ism, raqib.
+            cell: int, captain: str = "", codes: dict | None = None) -> None:
+    """Maydondagi o'yinchi — FPL dagidek: klub futbolkasi, ism, ostida kutilma va raqib.
+
+    Futbolka — klubning haqiqiy formasi (`kits.kit`); u bo'lmasa, pozitsiya
+    rangidagi chizilgan futbolka. Kutilayotgan ochko futbolka USTIDA emas, pastki
+    plastinkada: ustidagi raqamni odamlar futbolka raqami deb o'qirdi.
 
     `captain` — TAVSIYA etilgan kapitan nomi (jami ochko shunga hisoblangan).
     FPL dagi amaldagi kapitan (`is_captain`) ataylab ko'rsatilmaydi: u o'tgan
     deadline tanlovi va yuqoridagi raqamga to'g'ri kelmaydi.
     """
-    shirt = _shirt(POS_COLOUR.get(r.get("pos_short"), MUTED))
-    img.paste(shirt, (cx - shirt.width // 2, y), shirt)
-    draw.text((cx, y + 54), render.ev0(r.get("ev")), font=_font("display", 46, 800),
-              fill=(255, 255, 255), anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0, 90))
+    code = (codes or {}).get(r.get("team_short") or r.get("team"))
+    shirt = kits.kit(code, gk=r.get("pos") == 1) or _shirt(POS_COLOUR.get(r.get("pos_short"), MUTED))
+    sy = y + (SHIRT_H - shirt.height)                 # pastki qirrasi bo'yicha tekislanadi
+    img.paste(shirt, (cx - shirt.width // 2, sy), shirt)
     if captain and r.get("name") == captain:
-        _badge(draw, cx + 44, y + 10, "C", NEON, ON_NEON)
+        _badge(draw, cx + 50, y + 22, "C", NEON, ON_NEON)
     if r.get("status") not in (None, "a"):
-        _badge(draw, cx - 44, y + 10, "!", AMBER, (32, 22, 0))
+        _badge(draw, cx - 50, y + 22, "!", AMBER, (32, 22, 0))
 
     half = cell // 2
-    top = y + shirt.height + 4
+    top = y + SHIRT_H
     name = clean(r.get("name"))
-    nf = name_font(name, 28, 700)
-    draw.rounded_rectangle((cx - half, top, cx + half, top + 38), 8, fill=NAVY)
-    draw.rectangle((cx - half, top + 20, cx + half, top + 38), fill=NAVY)
-    draw.text((cx, top + 19), fit(draw, name.upper() if nf.path.endswith("Bold.ttf") else name,
+    nf = name_font(name, 27, 700)
+    draw.rounded_rectangle((cx - half, top, cx + half, top + 36), 8, fill=NAVY)
+    draw.rectangle((cx - half, top + 18, cx + half, top + 36), fill=NAVY)
+    draw.text((cx, top + 18), fit(draw, name.upper() if nf.path.endswith("Bold.ttf") else name,
                                   nf, cell - 12), font=nf, fill=INK, anchor="mm")
+
+    # Pastki plastinka: chapda kutilayotgan ochko (to'q fonda yashil), o'ngda raqib yoki narx
     fx = r.get("fixture") or {}
     fdr = fx.get("eff_fdr")
     plate, ink = (235, 240, 246), (28, 36, 51)
@@ -398,17 +410,26 @@ def _player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dic
         plate, ink = (214, 245, 227), (10, 106, 67)
     elif fdr is not None and fdr >= 3.6:
         plate, ink = (255, 222, 222), (163, 38, 38)
-    draw.rounded_rectangle((cx - half, top + 38, cx + half, top + 68), 8, fill=plate)
-    draw.rectangle((cx - half, top + 38, cx + half, top + 48), fill=plate)
+    y0, y1 = top + 36, top + 72
+    split = cx - half + 68
+    draw.rounded_rectangle((cx - half, y0, cx + half, y1), 8, fill=plate)
+    draw.rectangle((cx - half, y0, cx + half, y0 + 10), fill=plate)
+    draw.rounded_rectangle((cx - half, y0, split, y1), 8, fill=(6, 40, 26))
+    draw.rectangle((cx - half, y0, split, y0 + 10), fill=(6, 40, 26))
+    draw.rectangle((split - 10, y0, split, y1), fill=(6, 40, 26))
+    draw.text(((cx - half + split) / 2, (y0 + y1) / 2), ev1(r.get("ev")),
+              font=_font("display", 30, 800), fill=NEON, anchor="mm")
     ff = _font("text", 21, 700)
     if "fixture" in r:
         under = clean(fx.get("opponent") or "o'yin yo'q")
     else:
-        under = f"{r.get('price', 0):.1f}m · {clean(r.get('team_short') or '')}"
-    draw.text((cx, top + 53), fit(draw, under, ff, cell - 10), font=ff, fill=ink, anchor="mm")
+        under = f"{r.get('price', 0):.1f}m"
+    draw.text(((split + cx + half) / 2, (y0 + y1) / 2), fit(draw, under, ff, cx + half - split - 8),
+              font=ff, fill=ink, anchor="mm")
 
 
-def _row(img, draw, players: list[dict], y: int, x0: int, x1: int, captain: str = "") -> None:
+def _row(img, draw, players: list[dict], y: int, x0: int, x1: int, captain: str = "",
+         codes: dict | None = None) -> None:
     """Qatordagi o'yinchilarni teng oraliqda joylaydi."""
     n = len(players)
     if not n:
@@ -416,7 +437,7 @@ def _row(img, draw, players: list[dict], y: int, x0: int, x1: int, captain: str 
     cell = min(204, (x1 - x0 - (n - 1) * 14) // n)
     step = (x1 - x0) / n
     for i, r in enumerate(players):
-        _player(img, draw, int(x0 + step * (i + .5)), y, r, cell, captain)
+        _player(img, draw, int(x0 + step * (i + .5)), y, r, cell, captain, codes)
 
 
 def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note: str,
@@ -427,9 +448,9 @@ def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note
     lines = [[r for r in xi if r["pos"] == pos] for pos in (1, 2, 3, 4)]
     lines = [row for row in lines if row]
 
-    LINE_H = 196
+    LINE_H = 204
     pitch_h = 34 + len(lines) * LINE_H + 10
-    bench_h = 62 + 176
+    bench_h = 62 + 190
     height = 142 + 24 + 168 + 24 + pitch_h + 20 + bench_h + 70
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
@@ -456,14 +477,15 @@ def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note
     pd.arc((pw / 2 - 110, pitch_h - 121, pw / 2 + 110, pitch_h + 99), 180, 360, fill=white, width=3)
     _paste_rounded(img, pitch, (x0, y), 28)
     for i, row in enumerate(lines):
-        _row(img, draw, row, y + 34 + i * LINE_H, x0 + 26, x1 - 26, p.get("captain") or "")
+        _row(img, draw, row, y + 30 + i * LINE_H, x0 + 26, x1 - 26, p.get("captain") or "",
+             p.get("_codes"))
     y += pitch_h + 20
 
     # --- zaxira skameykasi
     draw.rounded_rectangle((x0, y, x1, y + bench_h), 24, fill=PANEL, outline=LINE, width=2)
     draw.text((x0 + 28, y + 34), "ZAXIRA", font=_font("display", 28), fill=MUTED, anchor="lm")
     draw.text((x1 - 28, y + 34), bench_note, font=_font("text", 23, 500), fill=MUTED, anchor="rm")
-    _row(img, draw, bench, y + 62, x0 + 110, x1 - 110)
+    _row(img, draw, bench, y + 62, x0 + 110, x1 - 110, codes=p.get("_codes"))
     y += bench_h
 
     _footer(draw, y + 38, note)
@@ -478,15 +500,15 @@ def squad(p: dict) -> bytes | None:
     if not p.get("authenticated") and not p.get("unlimited_transfers"):
         ft += "?"                                   # loginsiz — taxminiy
     tiles = [
-        ("KUTILAYOTGAN OCHKO", render.ev0(p.get("xi_ev_captain") or p.get("xi_ev"))),
+        ("KUTILAYOTGAN OCHKO", ev1(p.get("xi_ev_captain") or p.get("xi_ev"))),
         ("SXEMA", str(p.get("formation") or "—")),
         ("BANK", f"{p.get('bank', 0):.1f}m"),
         ("TEKIN TRANSFER", ft),
     ]
-    note = "Raqam — kutilayotgan ochko"
+    note = "Yashil raqam — kutilayotgan ochko, yonida raqib"
     if not p.get("authenticated"):
         note += " · tarkib oxirgi deadline holatida"
-    return _lineup_card(p, "JAMOAM", tiles, f"butun tarkib {render.ev0(p.get('squad_ev'))}", note)
+    return _lineup_card(p, "JAMOAM", tiles, f"butun tarkib {ev1(p.get('squad_ev'))}", note)
 
 
 def draft(p: dict) -> bytes | None:
@@ -494,13 +516,13 @@ def draft(p: dict) -> bytes | None:
     if not p or p.get("error"):
         return None
     tiles = [
-        ("KUTILAYOTGAN OCHKO", render.ev0(p.get("expected_points"))),
+        ("KUTILAYOTGAN OCHKO", ev1(p.get("expected_points"))),
         ("SXEMA", str(p.get("formation") or "—")),
         ("SARFLANDI", f"{p.get('cost', 0):.1f}m"),
         ("QOLDI", f"{p.get('bank', 0):.1f}m"),
     ]
     return _lineup_card(p, "JAMOA TUZISH", tiles, f"byudjet {p.get('budget', 100):.0f}m",
-                        "Raqam — kutilayotgan ochko · ostida narx va klub")
+                        "Yashil raqam — kutilayotgan ochko, yonida narx")
 
 
 # ------------------------------------------------------------------------- H2H

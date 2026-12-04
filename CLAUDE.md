@@ -579,6 +579,13 @@ Tartib bo'yicha, eng foydalisidan:
   `tools/` da emas — `tgbot/cards.py` funksiyalarini `web/*view.py` payloadi
   bilan chaqirib, PNG ni faylga yozing. Rasm ostida «Matn ko'rinishi» tugmasi
   (`tx:kalit:qo'shimcha`), matn ostida «Rasm ko'rinishi» (`im:…`).
+  **Maydonli kartalarda klub formasi** (`tgbot/kits.py`): futbolka rasmi FPL
+  saytidan bir marta yuklanib `data/cache/shirts/` da qoladi; yuklanmasa —
+  pozitsiya rangidagi chizilgan futbolka. Kutilayotgan ochko **kasrda** (4.6) va
+  futbolka ustida emas, ism ostidagi plastinkada, yonida raqib: ustidagi yaxlit
+  raqamni sinovchilar futbolka raqami deb o'qigan. Rasmlar repoga qo'yilmaydi
+  (Premier Liga va klublar mulki) — pullik xizmatga o'tishdan oldin bu savol
+  alohida ko'rib chiqilsin.
   «Jamoam» kartasidagi «C» — **tavsiya etilgan** kapitan (jami ochko shunga
   hisoblangan), FPL dagi amaldagi kapitan emas.
   Bilish kerak: Telegram matnli xabarni rasmga aylantira olmaydi, shuning uchun
