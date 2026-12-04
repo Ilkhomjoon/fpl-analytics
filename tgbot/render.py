@@ -155,13 +155,15 @@ def captain(p: dict) -> str:
             lines.append(f"Xavfsiz tanlov: <b>{esc(safe['name'])}</b>")
         if bold:
             lines.append(f"Tavakkal tanlov: <b>{esc(bold['name'])}</b>")
-    lines += ["", "<b>Variantlar</b> (EV · 10+ ehtimoli · raqiblarda)"]
+    lines += ["", "<b>Variantlar</b> (EV · 10+ ehtimoli · raqiblarda o'tgan turda)"]
     for o in p["options"]:
         lines.append(f"• <b>{esc(o['name'])}</b> {esc(o['opponent'])} — {ev0(o['ev'])} · "
                      f"{o['p10']:.0f}% · {o['eo']:.0f}%\n   <i>{esc(o['verdict'])}</i>")
     if p.get("field_sample"):
         lines += ["", f"<i>Raqiblar — o'rningiz oralig'idagi ({esc(p.get('field_label'))}) "
-                  f"{p['field_sample']} ta jamoa, o'tgan tur tanlovi.</i>"]
+                  f"{p['field_sample']} ta jamoa, o'tgan tur"
+                  f"{' (GW%s)' % p['field_event'] if p.get('field_event') else ''} tanlovi. "
+                  f"Bu turniki deadline'gacha yopiq.</i>"]
     return clip("\n".join(lines))
 
 
@@ -341,7 +343,10 @@ def captain_caption(p: dict) -> str:
         return ""
     # Matn tegdan tashqarida kesiladi (izoh chegarasi 1024) — teg yarmida qolmaydi
     return (f"<b>Kapitan · GW{p['event']}</b>\n"
-            f"Strategiya: <b>{esc(p['strategy_name'])}</b> — {esc(p['reason'][:700])}")
+            f"Strategiya: <b>{esc(p['strategy_name'])}</b> — {esc(p['reason'][:700])}"
+            + ("\n<i>«Raqiblarda» — o'tgan tur"
+               f"{' (GW%s)' % p['field_event'] if p.get('field_event') else ''} kapitanlari; "
+               "bu turniki deadline'gacha yopiq.</i>" if p.get("field_sample") else ""))
 
 
 def duel_caption(p: dict) -> str:

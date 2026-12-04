@@ -1837,7 +1837,7 @@ function captainPick(o, tagline, accent){
       <div><b>${ev0(o.ev)}</b><small>kutilayotgan ochko</small></div>
       <div><b>${o.p10.toFixed(0)}%</b><small>10+ ochko ehtimoli</small></div>
       <div><b>${o.ceiling}</b><small>yaxshi kunda (90%)</small></div>
-      <div><b>${o.eo.toFixed(0)}%</b><small>raqiblarda kapitan</small></div>
+      <div><b>${o.eo.toFixed(0)}%</b><small>raqiblarda kapitan${CAPTAIN && CAPTAIN.field_event ? ` · GW${CAPTAIN.field_event}` : ""}</small></div>
     </div>
     <p class="note" style="margin-top:10px">${esc(o.verdict)}</p></div>`;
 }
@@ -1860,7 +1860,7 @@ function renderCaptain(){
         <span class="sub">GW${c.event} · ${esc(c.strategy_name)} strategiya bo'yicha tartiblangan</span></div>
       <div class="tablewrap" style="max-height:none"><table class="plain"><thead><tr>
         <th class="l">O'yinchi</th><th class="l">Raqib</th><th>EV</th><th>10+</th><th>15+</th>
-        <th>Yaxshi kunda</th><th>Raqiblarda</th><th class="l">Xulosa</th></tr></thead><tbody>
+        <th>Yaxshi kunda</th><th title="o'tgan turda kapitan qilganlar — bu turniki deadline'gacha yopiq">Raqiblarda${c.field_event ? ` · GW${c.field_event}` : ""}</th><th class="l">Xulosa</th></tr></thead><tbody>
         ${c.options.map((o, i) => `<tr class="${i === 0 ? "me" : ""}">
           <td class="l"><span class="pos p${o.pos}">${esc(o.pos_short)}</span> <b>${esc(o.name)}</b><small>${esc(o.team)}</small></td>
           <td class="l ${diffClass(o.eff_fdr)}">${esc(o.opponent)}</td>

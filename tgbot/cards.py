@@ -706,7 +706,7 @@ def h2h_round(p: dict, gw: int) -> bytes | None:
 
 
 # --------------------------------------------------------------------- Kapitan
-def _pick(img, draw, box, label: str, o: dict, hero: bool) -> None:
+def _pick(img, draw, box, label: str, o: dict, hero: bool, past: str = "") -> None:
     """Tavsiya etilgan kapitan paneli: ism, raqib va uchta raqam."""
     x0, y0, x1, y1 = box
     if hero:
@@ -726,7 +726,7 @@ def _pick(img, draw, box, label: str, o: dict, hero: bool) -> None:
     draw.text((px + 14, y0 + 164), clean(f"{o.get('team', '')} · {o.get('opponent', '')}"),
               font=_font("text", 26, 600), fill=INK_2, anchor="lm")
     stats = ((render.ev0(o.get("ev")), "kutilayotgan"), (f"{o.get('p10', 0):.0f}%", "10+ ochko"),
-             (f"{o.get('eo', 0):.0f}%", "raqiblarda"))
+             (f"{o.get('eo', 0):.0f}%", f"raqiblarda · {past}" if past else "raqiblarda"))
     step = (x1 - x0 - 56) / len(stats)
     for i, (value, caption) in enumerate(stats):
         sx = x0 + 28 + i * step
@@ -740,6 +740,9 @@ def captain(p: dict) -> bytes | None:
         return None
     safe, bold = p.get("safe"), p.get("bold")
     options = p["options"][:8]
+    # «Raqiblarda» — O'TGAN tur kapitanlari (bu turniki deadline'gacha yopiq): tur raqami
+    # yozuvning o'zida turadi, aks holda bu turning ma'lumoti deb o'qiladi.
+    past = f"GW{p['field_event']}" if p.get("field_event") else ""
     picks = [x for x in (safe, bold) if x]
     same = len(picks) == 2 and safe["element"] == bold["element"]
     if same or len(picks) == 1:
@@ -758,16 +761,16 @@ def captain(p: dict) -> bytes | None:
         pw = (W - 2 * PAD - (len(panels) - 1) * 20) // len(panels)
         for i, (label, o, hero) in enumerate(panels):
             x0 = PAD + i * (pw + 20)
-            _pick(img, draw, (x0, y, x0 + pw, y + PICK_H), label, o, hero)
+            _pick(img, draw, (x0, y, x0 + pw, y + PICK_H), label, o, hero, past)
         y += PICK_H + 24
 
     x0, x1 = PAD, W - PAD
     cy = _card(draw, (x0, y, x1, y + table_h), "VARIANTLAR",
                note=f"strategiya: {clean(p.get('strategy_name'))}")
-    c_ev, c_p10, c_eo = x1 - 330, x1 - 180, x1 - 30
+    c_ev, c_p10, c_eo = x1 - 390, x1 - 250, x1 - 30
     hf = _font("display", 23)
     draw.text((x0 + 104, cy + 14), "O'YINCHI", font=hf, fill=MUTED, anchor="lm")
-    for x, label in ((c_ev, "EV"), (c_p10, "10+"), (c_eo, "RAQIBLARDA")):
+    for x, label in ((c_ev, "EV"), (c_p10, "10+"), (c_eo, f"RAQIBLARDA · {past}" if past else "RAQIBLARDA")):
         draw.text((x, cy + 14), label, font=hf, fill=MUTED, anchor="rm")
     cy += 40
     num = _font("display", 38, 800)
@@ -801,7 +804,9 @@ def captain(p: dict) -> bytes | None:
 
     note = "10+ — ikki xonali ochko ehtimoli"
     if p.get("field_sample"):
-        note += f" · raqiblar: {clean(p.get('field_label'))}, {p['field_sample']} ta jamoa"
+        when = f"{past} da" if past else "o'tgan turda"
+        note = (f"Raqiblarda — {when} kapitan qilganlar: "
+                f"{clean(p.get('field_label'))}, {p['field_sample']} ta jamoa")
     _footer(draw, y + 38, note)
     return _png(img)
 
