@@ -748,6 +748,38 @@ hukm emas; hisob GW11 dan jonli yuritiladi.
 Eski mahalliy qidiruv Haaland ni byudjetga sig'dira olmay tiqilib qolardi:
 backfillda 498 → 518 ochko. `pulp>=2.8,<3` (3.x numpy talab qiladi).
 
+### Rejada: raqiblar haqida ko'proq ma'lumot (monetizatsiya uchun)
+
+**Holat (2026-12-04): rejalashtirilgan, boshlanmagan.** Avval hozirgi bot
+ekspertlar bilan to'liq sinaladi; egasi "boshlaymiz" degandan keyin kirishiladi.
+
+Sabab: foydalanuvchining haqiqiy raqiblari — mini-ligadagi, o'z atrofidagi
+menejerlar. Ular haqidagi ma'lumot har tur qaytib kelishga majbur qiladi.
+Cheklov: raqibning kelgusi tur tarkibi deadline'gacha yopiq — yangi ma'lumot
+deadline'dan keyin va tur davomida paydo bo'ladi. Hammasi ochiq ma'lumotdan,
+loginsiz.
+
+Tartib (kelishilgan):
+
+1. **Deadline'dan keyingi razvedka** — raqiblar kimni kapitan qildi, qanday
+   transfer, chip, hit. Avval **tugma bilan ochiladigan bo'lim** sifatida
+   (lokalda to'liq ishlaydi, server kutilmaydi).
+2. **Tur xulosasi kartasi** — liga uchun bitta rasm: kim ko'tarildi/tushdi,
+   eng yaxshi kapitan, eng yomon zaxira. Guruhga ulashiladi (bepul reklama),
+   shuning uchun **bepul** qoladi.
+3. **O'zi yuboradigan xabar mexanizmi** — bot hozir faqat so'rovga javob
+   beradi; deadline'ni payqab navbat bilan yuborish kerak (`blocked` larga
+   yuborilmaydi).
+4. **Serverga o'tgach** — avtomatik yuborishni yoqish, so'ng **jonli mini-liga**
+   (tur davomida jonli jadval; doim yoniq mashina talab qiladi).
+
+Keyinroq, navbatsiz: raqib profili (qolgan chiplar, hit odati, kapitan uslubi),
+chip xaritasi, liga ichidagi egalik (yetakchilar emas, o'rin atrofidagi 5–10
+raqib), raqibni kuzatish (obuna), liga yakuni ehtimoli, H2H ligalar.
+
+Pullik qismga nomzodlar: razvedka, jonli jadval, raqibni kuzatish,
+yakkama-yakka. Hozircha hamma narsa bepul.
+
 ### Model uchun eng katta imkoniyat
 
 Research ko'rsatdi: tijoriy modellar ochiq modellardan **kutilayotgan
