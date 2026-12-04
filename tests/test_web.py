@@ -916,3 +916,33 @@ def test_natija_taqsimoti_ev_yonida_keladi(squad_payload):
         assert look["p10"] <= look["p6"]
         # «Yaxshi kunda» o'rtachadan past bo'lmaydi
         assert look["good"] >= int(row["ev"])
+
+def test_teng_orinli_katta_ligada_ozingiz_qoshilasiz(monkeypatch):
+    """Overall: minglab menejer bitta o'rinda — o'ringa mos sahifada jamoangiz yo'q.
+
+    Avval bu "ligada topilmadingiz" bo'lib chiqardi (715763, 1 397 355-o'rin).
+    """
+    from web import rivalsview
+
+    page = [{"entry": 1000 + i, "entry_name": f"J{i}", "player_name": "M",
+             "rank": 500 if i >= 10 else 480, "total": 765 if i >= 10 else 766} for i in range(50)]
+
+    class C:
+        def league_page_for_rank(self, league_id, rank):
+            return {"standings": {"results": page}}
+
+        def entry(self, entry_id):
+            return {"name": "Mening jamoam", "player_first_name": "Ali", "player_last_name": "V",
+                    "summary_overall_points": 760}
+
+    seen = {}
+
+    def fetch(client, cfg, entries, event, title):
+        seen["entries"] = entries
+        return None, entries
+
+    monkeypatch.setattr(rivalsview.rivals, "fetch_group", fetch)
+    got = rivalsview._neighbours(C(), None, 314, 77, [{"id": 314, "rank": 500}], 13, set())
+    me = [e for e in got if e.entry == 77]
+    assert me and me[0].name == "Mening jamoam" and me[0].total == 765 and me[0].rank == 500
+    assert len(got) == 2 * rivalsview.NEIGHBOUR_SPAN + 1        # butun sahifa emas

@@ -56,8 +56,30 @@ def _neighbours(client, cfg, league_id: int, entry_id: int, leagues: list[dict],
         log.warning("liga sahifasi olinmadi: %s", exc)
         return []
     rows = (data.get("standings") or {}).get("results", [])
+    # Juda katta ligada (Overall) bir xil ochkoli minglab menejer BITTA o'rinni
+    # bo'lishadi va o'nlab sahifaga yoyiladi: o'ringa mos sahifada sizning
+    # jamoangiz bo'lmasligi mumkin («ligada topilmadingiz» shundan chiqardi).
+    # Unda o'zingiz qo'lda qo'shilasiz, qo'shnilar esa o'sha sahifadan olinadi.
+    if not any(r.get("entry") == entry_id for r in rows):
+        try:
+            me = client.entry(entry_id)
+        except Exception as exc:
+            log.warning("jamoa ma'lumoti olinmadi: %s", exc)
+            me = None
+        if me:
+            tied = next((r.get("total") for r in rows if r.get("rank") == my_rank), None)
+            rows = rows + [{
+                "entry": entry_id, "entry_name": me.get("name", "?"),
+                "player_name": f"{me.get('player_first_name', '')} "
+                               f"{me.get('player_last_name', '')}".strip() or "?",
+                "rank": my_rank,
+                "total": tied if tied is not None else me.get("summary_overall_points"),
+            }]
     near = [r for r in rows
             if abs((r.get("rank") or 0) - my_rank) <= span or r.get("entry") == entry_id]
+    # Teng o'rinlar tufayli "yaqinlar" butun sahifa bo'lib ketmasin: eng yaqin 2×span + o'zingiz
+    near.sort(key=lambda r: (r.get("entry") != entry_id, abs((r.get("rank") or 0) - my_rank)))
+    near = sorted(near[:2 * span + 1], key=lambda r: r.get("rank") or 0)
     entries = [e for e in rivals._entries_from_standings(near) if e.entry not in skip]
     if not entries:
         return []
