@@ -1382,7 +1382,10 @@ function pitchCard(ctx, p){
 
 function pitchHtml(ctx, players){
   const xi = players.filter(p => p.in_xi);
-  const bench = players.filter(p => !p.in_xi);
+  // Zaxira darvozaboni — chapda birinchi (FPL dagidek); qolganlari o'z tartibida
+  const bench = players.filter(p => !p.in_xi)
+    .map((p, i) => [p, i]).sort((a, b) => (posOf(b[0]) === 1) - (posOf(a[0]) === 1) || a[1] - b[1])
+    .map(x => x[0]);
   const rows = [1, 2, 3, 4].map(pos =>
     `<div class="prow">${xi.filter(p => posOf(p) === pos).map(p => pitchCard(ctx, p)).join("")}</div>`).join("");
   return `<div class="card-b"><div class="pitch">${rows}</div>

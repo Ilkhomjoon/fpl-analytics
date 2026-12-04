@@ -739,3 +739,17 @@ def test_klub_futbolkasi_keshdan_olinadi_bolmasa_chizilgani(tmp_path, monkeypatc
                        "bank": 0.1, "free_transfers": 3, "squad_ev": 56.5, "_codes": {"ARS": 43}})
     assert png and png[:4] == b"\x89PNG"
     assert cards.ev1(4.64) == "4.6" and cards.ev1(None) == "0.0"
+
+
+def test_zaxira_darvozaboni_chapda_birinchi(monkeypatch):
+    """FPL dagidek: skameykada avval darvozabon, qolganlari o'z tartibida."""
+    from tgbot import cards
+    seen = []
+    monkeypatch.setattr(cards, "_row", lambda img, draw, players, *a, **k: seen.append(
+        [r["name"] for r in players]))
+    row = {"pos": 3, "pos_short": "YAR", "team": "ARS", "ev": 4.0, "in_xi": True}
+    players = [dict(row, name=f"P{i}", pos=1 + i % 4) for i in range(11)]
+    players += [dict(row, name="B1", in_xi=False), dict(row, name="B2", in_xi=False, pos=2),
+                dict(row, name="B3", in_xi=False, pos=4), dict(row, name="GK", in_xi=False, pos=1)]
+    assert cards.squad({"players": players, "event": 14, "xi_ev": 50, "formation": "3-4-3"})
+    assert seen[-1] == ["GK", "B1", "B2", "B3"]

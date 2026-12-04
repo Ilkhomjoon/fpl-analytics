@@ -445,6 +445,8 @@ def _lineup_card(p: dict, section: str, tiles: list[tuple[str, str]], bench_note
     """Maydon + zaxira ko'rinishidagi karta — «Jamoam» va «Jamoa tuzish» uchun umumiy."""
     xi = [r for r in p["players"] if r["in_xi"]]
     bench = [r for r in p["players"] if not r["in_xi"]]
+    # Zaxira darvozaboni — chapda birinchi (FPL dagidek); qolganlari o'z tartibida
+    bench.sort(key=lambda r: r.get("pos") != 1)
     lines = [[r for r in xi if r["pos"] == pos] for pos in (1, 2, 3, 4)]
     lines = [row for row in lines if row]
 
