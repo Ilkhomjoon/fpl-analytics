@@ -1,14 +1,6 @@
 [
  {
   "mode": "daily",
-  "at": "2026-09-02T10:18:39.646207+05:00",
-  "event": 3,
-  "horizon_ev": 223.129,
-  "best_move": "Maguire (5.0) + James (5.5) ➜ Guéhi (6.0) + Hall (5.1)",
-  "captain": "B.Fernandes"
- },
- {
-  "mode": "daily",
   "at": "2026-09-03T10:23:49.112810+05:00",
   "event": 3,
   "horizon_ev": 223.07,
@@ -956,6 +948,14 @@
   "at": "2026-12-04T13:13:32.292598+05:00",
   "event": 14,
   "horizon_ev": 223.812,
+  "best_move": "Maguire (4.5) + Konsa (4.6) ➜ Gabriel (8.1) + Silva (5.2)",
+  "captain": "De Cuyper"
+ },
+ {
+  "mode": "deadline",
+  "at": "2026-12-05T02:18:43.148941+05:00",
+  "event": 14,
+  "horizon_ev": 223.783,
   "best_move": "Maguire (4.5) + Konsa (4.6) ➜ Gabriel (8.1) + Silva (5.2)",
   "captain": "De Cuyper"
  }
