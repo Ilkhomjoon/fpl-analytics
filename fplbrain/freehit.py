@@ -21,6 +21,7 @@ BUDGET = 1000                              # 100.0m, FPL birligida (0.1m)
 PER_CLUB = 3
 POS_SHORT = {1: "DRV", 2: "HIM", 3: "YAR", 4: "HUJ"}
 POOL = 8                                   # har pozitsiyadan ko'riladigan nomzodlar
+LEAGUE_CODE = "hv7h9c"                     # FPLUzbekistan ligasiga qo'shilish kodi (kartada turadi)
 
 
 def needed(xi: list[int], by_id: dict[int, dict]) -> dict[int, int]:
@@ -96,8 +97,12 @@ def pick_vice(xi: list[int], captain: int, elements: list[dict]) -> int:
 
 
 def payload(gw: int, lineup, bootstrap: dict, stats: dict[int, tuple[int, int]] | None = None,
-            total: int | None = None) -> dict:
-    """Karta uchun ma'lumot. `stats` berilsa (o'yinchi → (daqiqa, ochko)) — tur yakuni."""
+            total: int | None = None, fixtures: dict[int, dict] | None = None) -> dict:
+    """Karta uchun ma'lumot. `stats` berilsa (o'yinchi → (daqiqa, ochko)) — tur yakuni.
+
+    `fixtures` — o'yinchi → `{"opponent": "IPS(u)", "eff_fdr": 2.4}` (tur oldidan):
+    raqib va pozitsiyaga mos qiyinlik, «Jamoam»dagi kabi rang beriladi.
+    """
     by_id = {e["id"]: e for e in bootstrap["elements"]}
     teams = {t["id"]: t for t in bootstrap.get("teams", [])}
     event = next((e for e in bootstrap.get("events", []) if e.get("id") == gw), {})
@@ -114,6 +119,7 @@ def payload(gw: int, lineup, bootstrap: dict, stats: dict[int, tuple[int, int]] 
             "in_xi": in_xi, "price": (e.get("now_cost") or 0) / 10.0,
             "owned": float(e.get("selected_by_percent") or 0),
             "is_captain": el == lineup.captain, "is_vice": el == lineup.vice,
+            "fixture": (fixtures or {}).get(el) if not done else None,
             # Kapitan ochkosi ikkilangan holda ko'rsatiladi — raqamlar yig'indisi jamiga teng bo'lsin
             "points": (points * 2 if in_xi and el == lineup.captain else points) if done else None,
         }
@@ -126,6 +132,7 @@ def payload(gw: int, lineup, bootstrap: dict, stats: dict[int, tuple[int, int]] 
         "gw": gw, "mode": "post" if done else "pre", "players": players,
         "value": cost / 10.0, "bank": (BUDGET - cost) / 10.0,
         "points": total, "average": event.get("average_entry_score") if done else None,
+        "league_code": LEAGUE_CODE,
         "_codes": {t["short_name"]: t["code"] for t in teams.values()
                    if t.get("short_name") and t.get("code")},
     }

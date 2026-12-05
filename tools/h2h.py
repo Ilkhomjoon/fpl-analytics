@@ -315,7 +315,19 @@ def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool =
     if done:
         positions = {e["id"]: e["element_type"] for e in bootstrap["elements"]}
         total = h2h.score_lineup(lineup, stats, positions, autosubs=False)["points"]
-    payload = freehit.payload(gw, lineup, bootstrap, stats, total)
+    fixtures = None
+    if not done:
+        # Raqib va pozitsiyaga mos qiyinlik — «Jamoam»dagi hisobning o'zi (faqat kelgusi tur uchun)
+        try:
+            from types import SimpleNamespace
+            from web import squadview
+            world = squadview.World(client, cfg, cfg.entry_id or 1)
+            if world.next_event == gw:
+                fixtures = {el: squadview.fixture_note(SimpleNamespace(ev=world.ev[el]), gw, world.views)
+                            for el in lineup.xi + lineup.bench if el in world.ev}
+        except Exception as exc:
+            print(f"  (raqiblar olinmadi: {type(exc).__name__} — narx va egalik ko'rsatiladi)")
+    payload = freehit.payload(gw, lineup, bootstrap, stats, total, fixtures)
     kits.DIR = Path(cfg.cache_dir) / "shirts"
     png = cards.freehit(payload)
     out = Path(cfg.store_dir).parent / "cards" / f"gw{gw:02d}-{'natija' if done else 'tarkib'}.png"
