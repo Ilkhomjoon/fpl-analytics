@@ -1414,7 +1414,7 @@ def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, in
     draw.rectangle(box, fill=NAVY, outline=(255, 255, 255), width=3)
     draw.rectangle((x0 + 3, y1 - 10, x1 - 3, y1 - 3), fill=NEON)
     y1 -= 8                                           # yozuv yashil chiziqdan yuqorida markazlanadi
-    f = _font("display", 36, 800)
+    f = _font("display", int((y1 - y0) * 0.50), 800)
     width = draw.textlength("FPLUZBEKISTAN", font=f)
     logo = None
     if LOGO.is_file():
@@ -1499,7 +1499,7 @@ def freehit(p: dict, theme: str = "dark") -> bytes | None:
     pitch_h = 30 + len(lines) * FH_LINE
     BENCH_K = 0.78                                 # zaxira kichikroq — e'tibor asosiy tarkibda
     bench_h = (48 + int((FH_SHIRT_H + 84) * BENCH_K) + 22) if bench else 0
-    height = 34 + 64 + 18 + STATS_H + 20 + pitch_h + (18 + bench_h if bench else 0) + 84
+    height = 34 + 64 + 18 + STATS_H + 46 + pitch_h + (18 + bench_h if bench else 0) + 84
     t = FH_THEMES.get(theme) or FH_THEMES["dark"]
     img = _canvas(height) if not t["bg"] else _gradient((W, height), *t["bg"]).convert("RGB")
     draw = ImageDraw.Draw(img, "RGBA")
@@ -1543,7 +1543,7 @@ def freehit(p: dict, theme: str = "dark") -> bytes | None:
                   fill=ON_NEON if hero else t["muted"], anchor="lm")
         draw.text((start + lw + 16, y + STATS_H / 2), value, font=vf,
                   fill=ON_NEON if hero else t["ink"], anchor="lm")
-    y += STATS_H + 20
+    y += STATS_H + 46                      # maydon tepasida shitlarning yarmi uchun joy
 
     # --- maydon
     x0, x1 = PAD, W - PAD
@@ -1559,9 +1559,11 @@ def freehit(p: dict, theme: str = "dark") -> bytes | None:
     pd.arc((pw / 2 - 120, pitch_h - 131, pw / 2 + 120, pitch_h + 109), 180, 360, fill=white, width=3)
     _paste_rounded(img, pitch, (x0, y), 28)
     # brend taxtalari — darvozabonning ikki yonida
-    board_w, board_h, by = 300, 84, y + 36
-    _brand_board(img, draw, (x0 + 30, by, x0 + 30 + board_w, by + board_h))
-    _brand_board(img, draw, (x1 - 30 - board_w, by, x1 - 30, by + board_h))
+    # Shit darvoza chizig'ida turadi: yarmi maydonda, yarmi tashqarida; kichik — ko'zga tashlanmasin
+    board_w, board_h = 232, 62
+    by = y - board_h // 2
+    _brand_board(img, draw, (x0 + 70, by, x0 + 70 + board_w, by + board_h))
+    _brand_board(img, draw, (x1 - 70 - board_w, by, x1 - 70, by + board_h))
 
     def place(players: list[dict], yy: int, left: int, right: int, k: float = 1.0) -> None:
         n = len(players)
