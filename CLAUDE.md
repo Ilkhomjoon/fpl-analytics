@@ -757,6 +757,29 @@ Ya'ni model o'rtacha ekspert darajasida, umumiy tarkibdan biroz past. Bu
 backtest (jarohat bayroqlarisiz, koeffitsiyentlar shu turlarda tekshirilgan) —
 hukm emas; hisob GW11 dan jonli yuritiladi.
 
+**Kanal posti uchun rasm (`fplbrain/freehit.py`, `cards.freehit`).** Ilgari
+ekspertlar tarkibi FPLEdits orqali chizilardi; endi o'zimizning kartada, o'z
+logomiz bilan — odamlar ulashganda hamjamiyat ko'rinsin. Ikki ko'rinish:
+tur oldidan (jamoa qiymati, tur, bankda; o'yinchi ostida narx | egalik) va
+natija (to'plangan ochko, tur, o'rtacha; o'yinchi ostida ochko, kapitanniki
+ikkilangan). O'ng pastda ulashishga ishora. `import` kelgusi tur tarkibini
+yuklasa va `score` tugagan turni hisoblasa, rasm o'zi tayyorlanib
+`data/cards/` ga yoziladi va bot orqali `bot_notify_chats` ga (kanal posti
+matni bilan) yuboriladi; `--no-send` — yubormaslik.
+
+```powershell
+python tools/h2h.py card                               # oxirgi tur: tugagan bo'lsa natija, aks holda tarkib
+python tools/h2h.py card --gw 14 --bench "Dubravka, Diop, Kusi-Asare, Mendy" --vice Isak
+```
+
+Zaxira va vitse-kapitan jadvalda yo'q: birinchi safar o'zi tanlanadi
+(2/5/5/3 ni to'ldiradigan, 100m ga sig'adigan, o'ynab turgan arzonlar;
+darvozabon — eng arzoni) va `gwNN.json` ga saqlanadi, yoqmasa `--bench` /
+`--vice`. Zaxira ochkoga ta'sir qilmaydi (jadval qoidasi: 11 lik + kapitan).
+O'tgan turlar uchun narxlar **bugungi**, shuning uchun eski tur kartasida
+jamoa qiymati 100m dan oshib ko'rinishi mumkin. GW13 da kanaldagi post bilan
+solishtirilgan: 58 ochko, o'yinchilar ochkosi bir xil.
+
 **Jamoa tuzuvchi endi aniq yechadi** (`builder.solve_exact`, PuLP + CBC).
 Eski mahalliy qidiruv Haaland ni byudjetga sig'dira olmay tiqilib qolardi:
 backfillda 498 → 518 ochko. `pulp>=2.8,<3` (3.x numpy talab qiladi).

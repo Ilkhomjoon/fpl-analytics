@@ -353,3 +353,65 @@ def test_har_tur_tarkibi_saqlanadi_va_korsatiladi(tmp_path):
     text = render.h2h_round(payload, 7)
     assert "Haaland ©" in text and "durang" in text and "jami <b>24</b>" in text
     assert "saqlangan tarkib yo'q" in render.h2h_round(payload, 99)
+
+# ------------------------------------------------- Free Hit kartasi (kanal posti)
+def _fh_elements():
+    """15 likka yetadigan kichik bozor: har pozitsiyada 11 likdagilar va arzon zaxiralar."""
+    rows, n = [], 0
+
+    def add(pos, team, cost, points=20, minutes=900, name=None):
+        nonlocal n
+        n += 1
+        rows.append({"id": n, "web_name": name or f"P{n}", "element_type": pos, "team": team,
+                     "now_cost": cost, "total_points": points, "minutes": minutes,
+                     "status": "a", "selected_by_percent": "10.0"})
+        return n
+
+    xi = [add(1, 1, 50)] + [add(2, t, 50) for t in (1, 2, 3)] \
+        + [add(3, t, 80) for t in (1, 2, 3, 4, 5)] + [add(4, t, 100) for t in (4, 5)]
+    add(1, 9, 40, points=0, minutes=0, name="ZaxDRV")           # o'ynamaydigan arzon darvozabon
+    add(1, 9, 45, points=40, name="QimmatDRV")
+    for i in range(4):
+        add(2, 6 + i % 2, 40 + i, points=10 + i, name=f"ZaxHIM{i}")
+    add(4, 8, 45, points=30, name="ZaxHUJ")
+    add(4, 8, 45, points=5, minutes=0, name="OynamaydiHUJ")
+    return rows, xi
+
+
+def test_free_hit_zaxirasi_qoidaga_va_byudjetga_sigadi():
+    from fplbrain import freehit
+    rows, xi = _fh_elements()
+    by_id = {e["id"]: e for e in rows}
+    bench = freehit.pick_bench(xi, rows)
+    assert len(bench) == 4 and not set(bench) & set(xi)
+    assert by_id[bench[0]]["element_type"] == 1                          # darvozabon birinchi
+    kinds = sorted(by_id[i]["element_type"] for i in bench)
+    assert kinds == [1, 2, 2, 4]                                         # 2/5/5/3 to'ladi
+    assert sum(by_id[i]["now_cost"] for i in xi + bench) <= freehit.BUDGET
+    assert "OynamaydiHUJ" not in [by_id[i]["web_name"] for i in bench]   # maydon o'yinchisi o'ynaydigan bo'lsin
+
+
+def test_free_hit_kartasi_tur_oldidan_va_natija():
+    from fplbrain import freehit
+    from tgbot import cards
+    rows, xi = _fh_elements()
+    lineup = h2h.Lineup(xi=xi, captain=xi[-1])
+    lineup.bench = freehit.pick_bench(xi, rows)
+    lineup.vice = freehit.pick_vice(xi, lineup.captain, rows)
+    assert lineup.vice in xi and lineup.vice != lineup.captain
+    bootstrap = {"elements": rows, "teams": [{"id": t, "short_name": f"T{t}", "code": t} for t in range(1, 10)],
+                 "events": [{"id": 13, "average_entry_score": 44}]}
+    pre = freehit.payload(13, lineup, bootstrap)
+    assert pre["mode"] == "pre" and pre["points"] is None
+    assert abs(pre["value"] + pre["bank"] - 100.0) < 1e-6
+    assert "13-tur" in freehit.caption(pre) and "FREE HIT" in freehit.caption(pre)
+    assert cards.freehit(pre)[:4] == b"\x89PNG"
+
+    stats = {i: (90, 2) for i in xi + lineup.bench}
+    stats[lineup.captain] = (90, 8)
+    post = freehit.payload(13, lineup, bootstrap, stats)
+    # 10 × 2 + kapitan 8 × 2; zaxira hisobga kirmaydi; kapitan ochkosi ikkilangan ko'rinadi
+    assert post["points"] == 36 and post["average"] == 44
+    assert next(r for r in post["players"] if r["is_captain"])["points"] == 16
+    assert "36" in freehit.caption(post) and "#GW13" in freehit.caption(post)
+    assert cards.freehit(post)[:4] == b"\x89PNG"

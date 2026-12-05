@@ -20,3 +20,6 @@ data/store/h2h_private/
 
 # Bot foydalanuvchilari (chat ID va jamoa ID)
 data/bot/
+
+# Kanal uchun tayyorlangan rasmlar (klub formalari bor — repoga qo'yilmaydi)
+data/cards/

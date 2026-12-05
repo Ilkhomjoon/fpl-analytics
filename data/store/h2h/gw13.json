@@ -57,9 +57,14 @@
    411,
    379
   ],
-  "bench": [],
+  "bench": [
+   497,
+   259,
+   272,
+   586
+  ],
   "captain": 411,
-  "vice": 0,
+  "vice": 379,
   "expected": 57.6,
   "names": {
    "496": "Kinsky",
@@ -72,7 +77,13 @@
    "154": "Palmer",
    "453": "Barnes",
    "411": "Haaland",
-   "379": "Isak"
+   "379": "Isak",
+   "497": "Dubravka",
+   "259": "Diop",
+   "306": "Greaves",
+   "321": "Walle Egeli",
+   "272": "Kusi-Asare",
+   "586": "Mendy"
   },
   "note": "GW Team (jadval)"
  }
