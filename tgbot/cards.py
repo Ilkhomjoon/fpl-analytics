@@ -1375,7 +1375,17 @@ def pace(p: dict) -> bytes | None:
 FH_KIT, FH_SHIRT_H, FH_LINE = 150, 122, 250       # kanal kartasida o'yinchilar yirikroq
 
 
-def _share_hint(draw: ImageDraw.ImageDraw, right: int, cy: int) -> None:
+# Kanal kartasining ikki mavzusi: to'q (bot kartalari bilan bir xil) va yorug'
+FH_THEMES = {
+    "dark": {"ink": INK, "ink2": INK_2, "muted": MUTED, "panel": PANEL, "line": LINE,
+             "accent": NEON, "bg": None},
+    "light": {"ink": (10, 22, 40), "ink2": (40, 56, 80), "muted": (96, 112, 136),
+              "panel": (255, 255, 255), "line": (214, 222, 232), "accent": (0, 150, 70),
+              "bg": ((250, 252, 254), (232, 238, 245))},
+}
+
+
+def _share_hint(draw: ImageDraw.ImageDraw, right: int, cy: int, ink=INK_2) -> None:
     """O'ng pastdagi «ulashing» ishorasi: matn va Telegramdagi kabi egik strelka."""
     f = _font("display", 27)
     text = "DO'STLARINGIZGA ULASHING"
@@ -1386,28 +1396,75 @@ def _share_hint(draw: ImageDraw.ImageDraw, right: int, cy: int) -> None:
     draw.polygon([(cx + 13, cy - 2), (cx + 1, cy - 13), (cx + 1, cy - 6),
                   (cx - 12, cy - 4), (cx - 13, cy + 11), (cx - 6, cy + 3),
                   (cx + 1, cy + 2), (cx + 1, cy + 9)], fill=ON_NEON)
-    draw.text((cx - r - 14, cy), text, font=f, fill=INK_2, anchor="rm")
+    draw.text((cx - r - 14, cy), text, font=f, fill=ink, anchor="rm")
 
 
-def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int]) -> None:
-    """Maydon burchagidagi oq reklama taxtasi: sher belgisi va FPLUZBEKISTAN (FPLEdits dagidek)."""
-    x0, y0, x1, y1 = box
-    draw.rectangle(box, fill=(255, 255, 255))
-    f = _font("display", 34, 800)
-    width = draw.textlength("FPLUZBEKISTAN", font=f)
+def _warp_coeffs(dst: list[tuple], src: list[tuple]) -> list[float]:
+    """Perspektiva koeffitsiyentlari (Pillow `PERSPECTIVE`): chiqishdagi `dst` to'rtburchak
+    manbadagi `src` ga mos keladi. 8×8 chiziqli tizim — Gauss usuli, numpy kerak emas."""
+    rows = []
+    for (x, y), (u, v) in zip(dst, src):
+        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
+        rows.append([0, 0, 0, x, y, 1, -v * x, -v * y, v])
+    n = 8
+    for i in range(n):
+        pivot = max(range(i, n), key=lambda r: abs(rows[r][i]))
+        rows[i], rows[pivot] = rows[pivot], rows[i]
+        for r in range(n):
+            if r != i:
+                factor = rows[r][i] / rows[i][i]
+                rows[r] = [a - factor * b for a, b in zip(rows[r], rows[i])]
+    return [rows[i][8] / rows[i][i] for i in range(n)]
+
+
+@lru_cache(maxsize=4)
+def _board_image(w: int, h: int, mirror: bool) -> Image.Image:
+    """Maydon chetidagi reklama shiti: to'q fonda sher va FPLUZBEKISTAN, perspektivada.
+
+    Haqiqiy stadiondagi kabi qiyalatilgan: tashqi (burchak tomondagi) qirrasi
+    uzoqroq — kichikroq, darvozaga yaqin qirrasi kattaroq. `mirror` — o'ng taxta.
+    """
+    s = 3                                        # 3 barobar chizib kichraytiriladi — qirralar silliq
+    flat = Image.new("RGBA", (w * s, h * s), NAVY + (255,))
+    d = ImageDraw.Draw(flat)
+    d.rectangle((0, 0, w * s - 1, h * s - 1), outline=(255, 255, 255), width=2 * s)
+    d.rectangle((0, h * s - 7 * s, w * s, h * s), fill=NEON)
+    f = _font("display", 36 * s, 800)
+    width = d.textlength("FPLUZBEKISTAN", font=f)
     logo = None
     if LOGO.is_file():
         logo = Image.open(LOGO).convert("RGBA")
-        logo.thumbnail((y1 - y0 - 12, y1 - y0 - 12), Image.LANCZOS)
-        width += logo.width + 10
-    x = (x0 + x1 - width) / 2
-    cy = (y0 + y1) // 2
+        logo.thumbnail(((h - 22) * s, (h - 22) * s), Image.LANCZOS)
+        width += logo.width + 10 * s
+    x = (w * s - width) / 2
+    cy = (h * s - 7 * s) // 2
     if logo:
-        img.paste(logo, (int(x), cy - logo.height // 2), logo)
-        x += logo.width + 10
-    draw.text((x, cy), "FPL", font=f, fill=NAVY, anchor="lm")
-    draw.text((x + draw.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f,
-              fill=(0, 150, 70), anchor="lm")
+        flat.paste(logo, (int(x), cy - logo.height // 2), logo)
+        x += logo.width + 10 * s
+    d.text((x, cy), "FPL", font=f, fill=INK, anchor="lm")
+    d.text((x + d.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f, fill=NEON, anchor="lm")
+
+    W_, H_ = w * s, h * s
+    far_top, far_bottom = H_ * 0.20, H_ * 0.92   # uzoq qirra: tepasi pastroq, tagi balandroq
+    dst = [(0, far_top), (W_, 0), (W_, H_), (0, far_bottom)]
+    if mirror:
+        dst = [(0, 0), (W_, far_top), (W_, far_bottom), (0, H_)]
+    src = [(0, 0), (W_, 0), (W_, H_), (0, H_)]
+    out = flat.transform((W_, H_), Image.PERSPECTIVE, _warp_coeffs(dst, src), Image.BICUBIC)
+    return out.resize((w, h), Image.LANCZOS)
+
+
+def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int],
+                 mirror: bool = False) -> None:
+    x0, y0, x1, y1 = box
+    board = _board_image(x1 - x0, y1 - y0, mirror)
+    # yerdagi soya — shit maydonda "turgani" bilinsin
+    h = y1 - y0
+    near, far = y1 - 3, y0 + int(h * 0.92) - 3      # shitning tagi: yaqin va uzoq uchi
+    left, right = (near, far) if mirror else (far, near)
+    draw.polygon([(x0 + 4, left), (x1 - 4, right), (x1 + 6, right + 10), (x0 - 6, left + 10)],
+                 fill=(0, 0, 0, 55))
+    img.paste(board, (x0, y0), board)
 
 
 def _fh_player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dict,
@@ -1460,7 +1517,7 @@ def _fh_player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: 
     draw.text((cx, mid), fit(draw, under, ff, cell - 10), font=ff, fill=ink, anchor="mm")
 
 
-def freehit(p: dict) -> bytes | None:
+def freehit(p: dict, theme: str = "dark") -> bytes | None:
     """Kanal posti: ekspertlarning Free Hit tarkibi.
 
     `mode: "pre"` — tur oldidan (jamoa qiymati, tur, bankda; o'yinchi ostida narx
@@ -1480,7 +1537,8 @@ def freehit(p: dict) -> bytes | None:
     BENCH_K = 0.78                                 # zaxira kichikroq — e'tibor asosiy tarkibda
     bench_h = (48 + int((FH_SHIRT_H + 84) * BENCH_K) + 22) if bench else 0
     height = 34 + 64 + 18 + STATS_H + 20 + pitch_h + (18 + bench_h if bench else 0) + 84
-    img = _canvas(height)
+    t = FH_THEMES.get(theme) or FH_THEMES["dark"]
+    img = _canvas(height) if not t["bg"] else _gradient((W, height), *t["bg"]).convert("RGB")
     draw = ImageDraw.Draw(img, "RGBA")
 
     # --- sarlavha: bir qator (logo maydonning o'zida — tepadagisi kerak emas)
@@ -1492,7 +1550,8 @@ def freehit(p: dict) -> bytes | None:
     draw.text((W - PAD - tw / 2, y + 32), tag, font=tf, fill=ON_NEON, anchor="mm")
     hf = _font("display", 50, 800)
     hx = PAD
-    for part, colour in (("FPL", INK), ("UZBEKISTAN", NEON), (" EKSPERTLARI TARKIBI", INK)):
+    for part, colour in (("FPL", t["ink"]), ("UZBEKISTAN", t["accent"]),
+                         (" EKSPERTLARI TARKIBI", t["ink"])):
         draw.text((hx, y + 32), part, font=hf, fill=colour, anchor="lm")
         hx += draw.textlength(part, font=hf)
     y += 64 + 18
@@ -1504,22 +1563,23 @@ def freehit(p: dict) -> bytes | None:
     else:
         stats = [("JAMOA QIYMATI", f"{p.get('value', 0):.1f}m"), ("TUR", str(p["gw"])),
                  ("BANKDA", f"{p.get('bank', 0):.1f}m")]
-    draw.rounded_rectangle((PAD, y, W - PAD, y + STATS_H), 22, fill=PANEL, outline=LINE, width=2)
+    draw.rounded_rectangle((PAD, y, W - PAD, y + STATS_H), 22, fill=t["panel"],
+                           outline=t["line"], width=2)
     seg = (W - 2 * PAD) / 3
     for i, (label, value) in enumerate(stats):
         sx = PAD + i * seg
         if done and i == 0:
             draw.rounded_rectangle((sx + 6, y + 6, sx + seg - 6, y + STATS_H - 6), 17, fill=NEON)
         elif i:
-            draw.line((sx, y + 20, sx, y + STATS_H - 20), fill=LINE, width=2)
+            draw.line((sx, y + 20, sx, y + STATS_H - 20), fill=t["line"], width=2)
         hero = done and i == 0
         lf, vf = _font("display", 24), _font("display", 50, 800)
         lw, vw = draw.textlength(label, font=lf), draw.textlength(value, font=vf)
         start = sx + (seg - lw - 16 - vw) / 2
         draw.text((start, y + STATS_H / 2 + 2), label, font=lf,
-                  fill=ON_NEON if hero else MUTED, anchor="lm")
+                  fill=ON_NEON if hero else t["muted"], anchor="lm")
         draw.text((start + lw + 16, y + STATS_H / 2), value, font=vf,
-                  fill=ON_NEON if hero else INK, anchor="lm")
+                  fill=ON_NEON if hero else t["ink"], anchor="lm")
     y += STATS_H + 20
 
     # --- maydon
@@ -1536,9 +1596,9 @@ def freehit(p: dict) -> bytes | None:
     pd.arc((pw / 2 - 120, pitch_h - 131, pw / 2 + 120, pitch_h + 109), 180, 360, fill=white, width=3)
     _paste_rounded(img, pitch, (x0, y), 28)
     # brend taxtalari — darvozabonning ikki yonida
-    board_w, board_h, by = 270, 70, y + 40
-    _brand_board(img, draw, (x0 + 44, by, x0 + 44 + board_w, by + board_h))
-    _brand_board(img, draw, (x1 - 44 - board_w, by, x1 - 44, by + board_h))
+    board_w, board_h, by = 300, 88, y + 32
+    _brand_board(img, draw, (x0 + 30, by, x0 + 30 + board_w, by + board_h))
+    _brand_board(img, draw, (x1 - 30 - board_w, by, x1 - 30, by + board_h), mirror=True)
 
     def place(players: list[dict], yy: int, left: int, right: int, k: float = 1.0) -> None:
         n = len(players)
@@ -1553,20 +1613,20 @@ def freehit(p: dict) -> bytes | None:
 
     if bench:
         y += 18
-        draw.rounded_rectangle((x0, y, x1, y + bench_h), 24, fill=PANEL, outline=LINE, width=2)
-        draw.text((x0 + 28, y + 30), "ZAXIRA", font=_font("display", 28), fill=MUTED, anchor="lm")
+        draw.rounded_rectangle((x0, y, x1, y + bench_h), 24, fill=t["panel"], outline=t["line"], width=2)
+        draw.text((x0 + 28, y + 30), "ZAXIRA", font=_font("display", 28), fill=t["muted"], anchor="lm")
         place(bench, y + 36, x0 + 150, x1 - 150, BENCH_K)
         y += bench_h
 
     # --- pastki qator: kanal, liga kodi (kichik, lekin ko'rinadigan) va ulashishga ishora
     cy = y + 40
     ff = _font("display", 30)
-    draw.text((PAD, cy), "t.me/FPLUzbekistan", font=ff, fill=NEON, anchor="lm")
+    draw.text((PAD, cy), "t.me/FPLUzbekistan", font=ff, fill=t["accent"], anchor="lm")
     code = str(p.get("league_code") or "")
     if code:
         fx = PAD + draw.textlength("t.me/FPLUzbekistan", font=ff) + 22
-        draw.text((fx, cy), "·  Liga kodi:", font=ff, fill=MUTED, anchor="lm")
+        draw.text((fx, cy), "·  Liga kodi:", font=ff, fill=t["muted"], anchor="lm")
         draw.text((fx + draw.textlength("·  Liga kodi: ", font=ff), cy), code, font=ff,
-                  fill=INK, anchor="lm")
-    _share_hint(draw, W - PAD, cy)
+                  fill=t["ink"], anchor="lm")
+    _share_hint(draw, W - PAD, cy, t["ink2"])
     return _png(img)

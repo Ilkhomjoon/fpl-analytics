@@ -260,7 +260,8 @@ def import_xlsx(cfg: Config, path: str, send: bool = True) -> None:
 
 
 # -------------------------------------------------------------------- karta
-def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool = True) -> None:
+def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool = True,
+         theme: str = "both") -> None:
     """Ekspertlar Free Hit tarkibining kanal uchun rasmi: tur oldidan yoki natija bilan.
 
     Zaxira jadvalda yo'q: birinchi marta o'zi tanlanadi va saqlanadi (keyingi
@@ -329,10 +330,15 @@ def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool =
             print(f"  (raqiblar olinmadi: {type(exc).__name__} — narx va egalik ko'rsatiladi)")
     payload = freehit.payload(gw, lineup, bootstrap, stats, total, fixtures)
     kits.DIR = Path(cfg.cache_dir) / "shirts"
-    png = cards.freehit(payload)
-    out = Path(cfg.store_dir).parent / "cards" / f"gw{gw:02d}-{'natija' if done else 'tarkib'}.png"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(png)
+    # Ikki mavzu: to'q va yorug' (`--theme dark|light|both`) — har biri alohida fayl
+    themes = ["dark", "light"] if theme == "both" else [theme]
+    images = []
+    for name in themes:
+        out = Path(cfg.store_dir).parent / "cards" / (
+            f"gw{gw:02d}-{'natija' if done else 'tarkib'}{'-oq' if name == 'light' else ''}.png")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(cards.freehit(payload, name))
+        images.append(out)
 
     names = lambda ids: ", ".join(lineup.names.get(i, str(i)) for i in ids)      # noqa: E731
     print(f"GW{gw} Free Hit kartasi ({'natija: ' + str(total) + ' ochko' if done else 'tur oldidan'})")
@@ -340,7 +346,8 @@ def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool =
     if not done:
         print(f"  jamoa qiymati {payload['value']:.1f}m, bankda {payload['bank']:.1f}m"
               + ("  ← 100m dan OSHDI (11 likning o'zi qimmat)" if payload["bank"] < 0 else ""))
-    print(f"  fayl: {out}".encode("ascii", "replace").decode())
+    for out in images:
+        print(f"  fayl: {out}".encode("ascii", "replace").decode())
 
     chats = list(cfg.bot_notify_chats or cfg.bot_admin_chats or [])
     if not send or not chats or not cfg.telegram_token:
@@ -348,8 +355,9 @@ def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool =
         return
     from fplbrain.telegram import Telegram
     tg = Telegram(cfg.telegram_token, str(chats[0]))
-    sent = [str(c) for c in chats if tg.send_photo(c, png, freehit.caption(payload))]
-    print(f"  botga yuborildi: {len(sent)}/{len(chats)}")
+    sent = sum(bool(tg.send_photo(c, out.read_bytes(), freehit.caption(payload)))
+               for c in chats for out in images)
+    print(f"  botga yuborildi: {sent}/{len(chats) * len(images)} rasm")
 
 
 # ---------------------------------------------------------------- backfill
@@ -433,6 +441,8 @@ def main() -> None:
     parser.add_argument("--bench", default="", help='card: zaxira, "A, B, C, D"')
     parser.add_argument("--vice", default="", help="card: vitse-kapitan")
     parser.add_argument("--no-send", action="store_true", help="rasmni botga yubormaslik")
+    parser.add_argument("--theme", choices=("dark", "light", "both"), default="both",
+                        help="karta foni: to'q, yorug' yoki ikkalasi")
     parser.add_argument("text", nargs="?", default="")
     parser.add_argument("--gw", type=int, default=0)
     parser.add_argument("--from", dest="first", type=int, default=3)
@@ -450,7 +460,7 @@ def main() -> None:
     elif args.command == "score":
         score(cfg, args.gw, send=not args.no_send)
     elif args.command == "card":
-        card(cfg, args.gw, args.bench, args.vice, send=not args.no_send)
+        card(cfg, args.gw, args.bench, args.vice, send=not args.no_send, theme=args.theme)
     elif args.command == "table":
         table(cfg)
     else:
