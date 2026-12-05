@@ -1513,6 +1513,11 @@ def freehit(p: dict, theme: str = "dark") -> bytes | None:
     draw.text((W - PAD - tw / 2, y + 32), tag, font=tf, fill=ON_NEON, anchor="mm")
     hf = _font("display", 50, 800)
     hx = PAD
+    if LOGO.is_file():                          # sarlavha oldida sher belgisi
+        mark = Image.open(LOGO).convert("RGBA")
+        mark.thumbnail((60, 60), Image.LANCZOS)
+        img.paste(mark, (hx, y + 32 - mark.height // 2), mark)
+        hx += mark.width + 14
     for part, colour in (("FPL", t["ink"]), ("UZBEKISTAN", t["accent"]),
                          (" EKSPERTLARI TARKIBI", t["ink"])):
         draw.text((hx, y + 32), part, font=hf, fill=colour, anchor="lm")
