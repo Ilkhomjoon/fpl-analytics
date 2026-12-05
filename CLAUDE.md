@@ -763,16 +763,17 @@ logomiz bilan — odamlar ulashganda hamjamiyat ko'rinsin. Ikki ko'rinish:
 tur oldidan (jamoa qiymati, tur, bankda; o'yinchi ostida narx | egalik) va
 natija (to'plangan ochko, tur, o'rtacha; o'yinchi ostida ochko, kapitanniki
 ikkilangan). Sarlavha — «FPLUzbekistan ekspertlari tarkibi»; brend maydon
-burchaklaridagi ikki **qiyalatilgan to'q shitda** (stadiondagi reklama shiti
-kabi, perspektivada — `cards._board_image`), ko'rsatkichlar bitta
+tepasidagi ikki **reklama shitida** — darvoza orqasida turgandek, to'g'ridan
+qaralgan, ikki tomoni bir xil (to'q fon, oq hoshiya, tagida yashil chiziq),
+ko'rsatkichlar bitta
 ixcham qatorda. Tur oldidan pastki plastinka (narx | egalik) **qiyinlik
 rangida** — «Jamoam»dagi hisob, faqat kelgusi tur uchun. Zaxira 0.78 o'lchamda
 (e'tibor asosiy tarkibda). Pastda kichik «Liga kodi» (`freehit.LEAGUE_CODE`)
 va ulashishga ishora. Egasi sinab rad etganlar: katta KPI kataklari, to'q
-rangli tekis taxta, **oq taxta**, raqib nomi yozilgan ikki bo'lakli plastinka,
-alohida «ligaga qo'shiling» banneri. Ikki fon: to'q va yorug' (`--theme
-dark|light|both`, standart — ikkalasi; yorug'i `…-oq.png`) — egasi qaysi biri
-kanalga chiqishini hali tanlamagan.
+oq taxta, yon tomonga qiyalatilgan shit (aut chizig'ida turgandek ko'rinardi),
+burchagi yumaloq taxta, raqib nomi yozilgan ikki bo'lakli
+plastinka, alohida «ligaga qo'shiling» banneri. Fon — **to'q** (egasi tanladi);
+yorug' variant kodda qolgan (`--theme light|both`, fayl `…-oq.png`).
 `import` kelgusi tur tarkibini
 yuklasa va `score` tugagan turni hisoblasa, rasm o'zi tayyorlanib
 `data/cards/` ga yoziladi va bot orqali `bot_notify_chats` ga (kanal posti

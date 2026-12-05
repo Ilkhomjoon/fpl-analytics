@@ -1399,72 +1399,35 @@ def _share_hint(draw: ImageDraw.ImageDraw, right: int, cy: int, ink=INK_2) -> No
     draw.text((cx - r - 14, cy), text, font=f, fill=ink, anchor="rm")
 
 
-def _warp_coeffs(dst: list[tuple], src: list[tuple]) -> list[float]:
-    """Perspektiva koeffitsiyentlari (Pillow `PERSPECTIVE`): chiqishdagi `dst` to'rtburchak
-    manbadagi `src` ga mos keladi. 8×8 chiziqli tizim — Gauss usuli, numpy kerak emas."""
-    rows = []
-    for (x, y), (u, v) in zip(dst, src):
-        rows.append([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
-        rows.append([0, 0, 0, x, y, 1, -v * x, -v * y, v])
-    n = 8
-    for i in range(n):
-        pivot = max(range(i, n), key=lambda r: abs(rows[r][i]))
-        rows[i], rows[pivot] = rows[pivot], rows[i]
-        for r in range(n):
-            if r != i:
-                factor = rows[r][i] / rows[i][i]
-                rows[r] = [a - factor * b for a, b in zip(rows[r], rows[i])]
-    return [rows[i][8] / rows[i][i] for i in range(n)]
+def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int]) -> None:
+    """Darvoza ORQASIDAGI reklama shiti: to'q fonda sher belgisi va FPLUZBEKISTAN.
 
-
-@lru_cache(maxsize=4)
-def _board_image(w: int, h: int, mirror: bool) -> Image.Image:
-    """Maydon chetidagi reklama shiti: to'q fonda sher va FPLUZBEKISTAN, perspektivada.
-
-    Haqiqiy stadiondagi kabi qiyalatilgan: tashqi (burchak tomondagi) qirrasi
-    uzoqroq — kichikroq, darvozaga yaqin qirrasi kattaroq. `mirror` — o'ng taxta.
+    To'g'ridan qaralgan holat — ikki tomoni bir xil, chapga yoki o'ngga
+    torayib ketmaydi: oq hoshiya, tagida yashil chiziq, yerda simmetrik soya.
+    Rad etilganlar: oq taxta; yon tomonga qiyalatilgan shit (maydonning aut
+    chizig'ida turgandek ko'rinardi); burchagi yumaloq "tugma".
     """
-    s = 3                                        # 3 barobar chizib kichraytiriladi — qirralar silliq
-    flat = Image.new("RGBA", (w * s, h * s), NAVY + (255,))
-    d = ImageDraw.Draw(flat)
-    d.rectangle((0, 0, w * s - 1, h * s - 1), outline=(255, 255, 255), width=2 * s)
-    d.rectangle((0, h * s - 7 * s, w * s, h * s), fill=NEON)
-    f = _font("display", 36 * s, 800)
-    width = d.textlength("FPLUZBEKISTAN", font=f)
+    x0, y0, x1, y1 = box
+    # yerdagi soya — shit maydonda tik turgani bilinsin (ikki tomonga bir xil yoyiladi)
+    draw.polygon([(x0 + 4, y1 - 2), (x1 - 4, y1 - 2), (x1 + 14, y1 + 12), (x0 - 14, y1 + 12)],
+                 fill=(0, 0, 0, 60))
+    draw.rectangle(box, fill=NAVY, outline=(255, 255, 255), width=3)
+    draw.rectangle((x0 + 3, y1 - 10, x1 - 3, y1 - 3), fill=NEON)
+    y1 -= 8                                           # yozuv yashil chiziqdan yuqorida markazlanadi
+    f = _font("display", 36, 800)
+    width = draw.textlength("FPLUZBEKISTAN", font=f)
     logo = None
     if LOGO.is_file():
         logo = Image.open(LOGO).convert("RGBA")
-        logo.thumbnail(((h - 22) * s, (h - 22) * s), Image.LANCZOS)
-        width += logo.width + 10 * s
-    x = (w * s - width) / 2
-    cy = (h * s - 7 * s) // 2
+        logo.thumbnail((y1 - y0 - 18, y1 - y0 - 18), Image.LANCZOS)
+        width += logo.width + 10
+    x = (x0 + x1 - width) / 2
+    cy = (y0 + y1) // 2
     if logo:
-        flat.paste(logo, (int(x), cy - logo.height // 2), logo)
-        x += logo.width + 10 * s
-    d.text((x, cy), "FPL", font=f, fill=INK, anchor="lm")
-    d.text((x + d.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f, fill=NEON, anchor="lm")
-
-    W_, H_ = w * s, h * s
-    far_top, far_bottom = H_ * 0.20, H_ * 0.92   # uzoq qirra: tepasi pastroq, tagi balandroq
-    dst = [(0, far_top), (W_, 0), (W_, H_), (0, far_bottom)]
-    if mirror:
-        dst = [(0, 0), (W_, far_top), (W_, far_bottom), (0, H_)]
-    src = [(0, 0), (W_, 0), (W_, H_), (0, H_)]
-    out = flat.transform((W_, H_), Image.PERSPECTIVE, _warp_coeffs(dst, src), Image.BICUBIC)
-    return out.resize((w, h), Image.LANCZOS)
-
-
-def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int],
-                 mirror: bool = False) -> None:
-    x0, y0, x1, y1 = box
-    board = _board_image(x1 - x0, y1 - y0, mirror)
-    # yerdagi soya — shit maydonda "turgani" bilinsin
-    h = y1 - y0
-    near, far = y1 - 3, y0 + int(h * 0.92) - 3      # shitning tagi: yaqin va uzoq uchi
-    left, right = (near, far) if mirror else (far, near)
-    draw.polygon([(x0 + 4, left), (x1 - 4, right), (x1 + 6, right + 10), (x0 - 6, left + 10)],
-                 fill=(0, 0, 0, 55))
-    img.paste(board, (x0, y0), board)
+        img.paste(logo, (int(x), cy - logo.height // 2), logo)
+        x += logo.width + 10
+    draw.text((x, cy), "FPL", font=f, fill=INK, anchor="lm")
+    draw.text((x + draw.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f, fill=NEON, anchor="lm")
 
 
 def _fh_player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dict,
@@ -1596,9 +1559,9 @@ def freehit(p: dict, theme: str = "dark") -> bytes | None:
     pd.arc((pw / 2 - 120, pitch_h - 131, pw / 2 + 120, pitch_h + 109), 180, 360, fill=white, width=3)
     _paste_rounded(img, pitch, (x0, y), 28)
     # brend taxtalari — darvozabonning ikki yonida
-    board_w, board_h, by = 300, 88, y + 32
+    board_w, board_h, by = 300, 84, y + 36
     _brand_board(img, draw, (x0 + 30, by, x0 + 30 + board_w, by + board_h))
-    _brand_board(img, draw, (x1 - 30 - board_w, by, x1 - 30, by + board_h), mirror=True)
+    _brand_board(img, draw, (x1 - 30 - board_w, by, x1 - 30, by + board_h))
 
     def place(players: list[dict], yy: int, left: int, right: int, k: float = 1.0) -> None:
         n = len(players)

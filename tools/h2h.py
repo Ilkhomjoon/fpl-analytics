@@ -261,7 +261,7 @@ def import_xlsx(cfg: Config, path: str, send: bool = True) -> None:
 
 # -------------------------------------------------------------------- karta
 def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool = True,
-         theme: str = "both") -> None:
+         theme: str = "dark") -> None:
     """Ekspertlar Free Hit tarkibining kanal uchun rasmi: tur oldidan yoki natija bilan.
 
     Zaxira jadvalda yo'q: birinchi marta o'zi tanlanadi va saqlanadi (keyingi
@@ -330,7 +330,7 @@ def card(cfg: Config, gw: int = 0, bench: str = "", vice: str = "", send: bool =
             print(f"  (raqiblar olinmadi: {type(exc).__name__} — narx va egalik ko'rsatiladi)")
     payload = freehit.payload(gw, lineup, bootstrap, stats, total, fixtures)
     kits.DIR = Path(cfg.cache_dir) / "shirts"
-    # Ikki mavzu: to'q va yorug' (`--theme dark|light|both`) — har biri alohida fayl
+    # Standart — to'q fon (egasi tanlagan); yorug'i faqat so'ralganda (`--theme light|both`)
     themes = ["dark", "light"] if theme == "both" else [theme]
     images = []
     for name in themes:
@@ -441,7 +441,7 @@ def main() -> None:
     parser.add_argument("--bench", default="", help='card: zaxira, "A, B, C, D"')
     parser.add_argument("--vice", default="", help="card: vitse-kapitan")
     parser.add_argument("--no-send", action="store_true", help="rasmni botga yubormaslik")
-    parser.add_argument("--theme", choices=("dark", "light", "both"), default="both",
+    parser.add_argument("--theme", choices=("dark", "light", "both"), default="dark",
                         help="karta foni: to'q, yorug' yoki ikkalasi")
     parser.add_argument("text", nargs="?", default="")
     parser.add_argument("--gw", type=int, default=0)
