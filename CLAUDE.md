@@ -762,11 +762,15 @@ ekspertlar tarkibi FPLEdits orqali chizilardi; endi o'zimizning kartada, o'z
 logomiz bilan — odamlar ulashganda hamjamiyat ko'rinsin. Ikki ko'rinish:
 tur oldidan (jamoa qiymati, tur, bankda; o'yinchi ostida narx | egalik) va
 natija (to'plangan ochko, tur, o'rtacha; o'yinchi ostida ochko, kapitanniki
-ikkilangan). Brend — darvozabon yonidagi ikki taxtada (FPL Scout kartasidagidek;
-tepada logo yo'q), ko'rsatkichlar bitta ixcham qatorda — maydon yirik. Tur
-oldidan o'yinchi ostida narx va **qiyinlik rangidagi raqib** («Jamoam»dagi
-hisob; faqat kelgusi tur uchun, o'tgan turda narx | egalik). Pastda ligaga
-qo'shilish kodi (`freehit.LEAGUE_CODE`) va ulashishga ishora. `import` kelgusi tur tarkibini
+ikkilangan). Sarlavha — «FPLUzbekistan ekspertlari tarkibi»; brend maydon
+burchaklaridagi ikki **oq** taxtada (FPLEdits dagidek), ko'rsatkichlar bitta
+ixcham qatorda. Tur oldidan pastki plastinka (narx | egalik) **qiyinlik
+rangida** — «Jamoam»dagi hisob, faqat kelgusi tur uchun. Zaxira 0.78 o'lchamda
+(e'tibor asosiy tarkibda). Pastda kichik «Liga kodi» (`freehit.LEAGUE_CODE`)
+va ulashishga ishora. Egasi sinab rad etganlar: katta KPI kataklari, to'q
+rangli taxta, raqib nomi yozilgan ikki bo'lakli plastinka, alohida «ligaga
+qo'shiling» banneri.
+`import` kelgusi tur tarkibini
 yuklasa va `score` tugagan turni hisoblasa, rasm o'zi tayyorlanib
 `data/cards/` ga yoziladi va bot orqali `bot_notify_chats` ga (kanal posti
 matni bilan) yuboriladi; `--no-send` — yubormaslik.

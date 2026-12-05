@@ -1390,57 +1390,60 @@ def _share_hint(draw: ImageDraw.ImageDraw, right: int, cy: int) -> None:
 
 
 def _brand_board(img: Image.Image, draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int]) -> None:
-    """Darvoza yonidagi reklama taxtasi: sher belgisi va FPLUZBEKISTAN (FPL Scout kartasidagidek)."""
+    """Maydon burchagidagi oq reklama taxtasi: sher belgisi va FPLUZBEKISTAN (FPLEdits dagidek)."""
     x0, y0, x1, y1 = box
-    draw.rounded_rectangle(box, 16, fill=NAVY, outline=(255, 255, 255, 60), width=2)
-    f = _font("display", 36, 800)
+    draw.rectangle(box, fill=(255, 255, 255))
+    f = _font("display", 34, 800)
     width = draw.textlength("FPLUZBEKISTAN", font=f)
     logo = None
     if LOGO.is_file():
         logo = Image.open(LOGO).convert("RGBA")
-        logo.thumbnail((y1 - y0 - 18, y1 - y0 - 18), Image.LANCZOS)
+        logo.thumbnail((y1 - y0 - 12, y1 - y0 - 12), Image.LANCZOS)
         width += logo.width + 10
     x = (x0 + x1 - width) / 2
     cy = (y0 + y1) // 2
     if logo:
         img.paste(logo, (int(x), cy - logo.height // 2), logo)
         x += logo.width + 10
-    draw.text((x, cy), "FPL", font=f, fill=INK, anchor="lm")
-    draw.text((x + draw.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f, fill=NEON, anchor="lm")
+    draw.text((x, cy), "FPL", font=f, fill=NAVY, anchor="lm")
+    draw.text((x + draw.textlength("FPL", font=f), cy), "UZBEKISTAN", font=f,
+              fill=(0, 150, 70), anchor="lm")
 
 
 def _fh_player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: dict,
-               cell: int, codes: dict, done: bool) -> None:
-    """Free Hit kartasidagi o'yinchi: klub formasi, ism, ostida narx + raqib yoki ochko.
+               cell: int, codes: dict, done: bool, k: float = 1.0) -> None:
+    """Free Hit kartasidagi o'yinchi: klub formasi, ism, ostida narx | egalik yoki ochko.
 
-    Raqib bo'lagi «Jamoam» kartasidagi kabi qiyinlik rangida: yashil — oson,
-    qizil — qiyin (pozitsiyaga mos baho).
+    Tur oldidan pastki plastinka «Jamoam» kartasidagi kabi qiyinlik rangida:
+    yashil — oson raqib, qizil — qiyin (pozitsiyaga mos baho). `k` — o'lcham:
+    zaxiradagilar kichikroq chiziladi, e'tibor asosiy tarkibda qolsin.
     """
+    s = lambda v: int(round(v * k))                                        # noqa: E731
     code = r.get("team_code") or (codes or {}).get(r.get("team"))
-    shirt = kits.kit(code, gk=r.get("pos") == 1, width=FH_KIT) \
-        or _shirt(POS_COLOUR.get(r.get("pos_short"), MUTED), 126, 114)
-    img.paste(shirt, (cx - shirt.width // 2, y + (FH_SHIRT_H - shirt.height)), shirt)
+    shirt = kits.kit(code, gk=r.get("pos") == 1, width=s(FH_KIT)) \
+        or _shirt(POS_COLOUR.get(r.get("pos_short"), MUTED), s(126), s(114))
+    img.paste(shirt, (cx - shirt.width // 2, y + (s(FH_SHIRT_H) - shirt.height)), shirt)
     if r.get("is_captain"):
         _badge(draw, cx + 60, y + 26, "C", NEON, ON_NEON)
     elif r.get("is_vice"):
         _badge(draw, cx + 60, y + 26, "V", (255, 255, 255), NAVY)
 
     half = cell // 2
-    top = y + FH_SHIRT_H
+    top = y + s(FH_SHIRT_H)
     name = clean(r.get("name"))
-    nf = name_font(name, 30, 700)
-    draw.rounded_rectangle((cx - half, top, cx + half, top + 42), 9, fill=NAVY)
-    draw.rectangle((cx - half, top + 21, cx + half, top + 42), fill=NAVY)
-    draw.text((cx, top + 21), fit(draw, name.upper() if nf.path.endswith("Bold.ttf") else name,
-                                  nf, cell - 12), font=nf, fill=INK, anchor="mm")
-    y0, y1 = top + 42, top + 84
+    nf = name_font(name, s(30), 700)
+    draw.rounded_rectangle((cx - half, top, cx + half, top + s(42)), 9, fill=NAVY)
+    draw.rectangle((cx - half, top + s(21), cx + half, top + s(42)), fill=NAVY)
+    draw.text((cx, top + s(21)), fit(draw, name.upper() if nf.path.endswith("Bold.ttf") else name,
+                                     nf, cell - 12), font=nf, fill=INK, anchor="mm")
+    y0, y1 = top + s(42), top + s(84)
     mid = (y0 + y1) / 2
     if done:                                   # tur yakuni: ochko — yuqori natija yashil fonda
         hot = (r.get("points") or 0) >= 6
         fill = NEON if hot else (235, 240, 246)
         draw.rounded_rectangle((cx - half, y0, cx + half, y1), 9, fill=fill)
         draw.rectangle((cx - half, y0, cx + half, y0 + 10), fill=fill)
-        draw.text((cx, mid), str(r.get("points") or 0), font=_font("display", 38, 800),
+        draw.text((cx, mid), str(r.get("points") or 0), font=_font("display", s(38), 800),
                   fill=ON_NEON if hot else (28, 36, 51), anchor="mm")
         return
     fx = r.get("fixture") or {}
@@ -1452,29 +1455,18 @@ def _fh_player(img: Image.Image, draw: ImageDraw.ImageDraw, cx: int, y: int, r: 
         plate, ink = (255, 222, 222), (163, 38, 38)
     draw.rounded_rectangle((cx - half, y0, cx + half, y1), 9, fill=plate)
     draw.rectangle((cx - half, y0, cx + half, y0 + 10), fill=plate)
-    ff = _font("text", 24, 700)
-    price = f"{r.get('price', 0):.1f}m"
-    if not fx.get("opponent"):                 # raqib ma'lum emas (o'tgan tur) — narx | egalik
-        draw.text((cx, mid), fit(draw, f"{price} | {r.get('owned', 0):.1f}%", ff, cell - 10),
-                  font=ff, fill=ink, anchor="mm")
-        return
-    split = cx - half + 78                     # chapda narx (to'q fonda), o'ngda raqib (qiyinlik rangida)
-    draw.rounded_rectangle((cx - half, y0, split, y1), 9, fill=(6, 40, 26))
-    draw.rectangle((cx - half, y0, split, y0 + 10), fill=(6, 40, 26))
-    draw.rectangle((split - 10, y0, split, y1), fill=(6, 40, 26))
-    draw.text(((cx - half + split) / 2, mid), price, font=_font("display", 27, 800),
-              fill=NEON, anchor="mm")
-    draw.text(((split + cx + half) / 2, mid), fit(draw, clean(fx["opponent"]), ff, cx + half - split - 8),
-              font=ff, fill=ink, anchor="mm")
+    ff = _font("text", s(24), 700)
+    under = f"{r.get('price', 0):.1f}m | {r.get('owned', 0):.1f}%"
+    draw.text((cx, mid), fit(draw, under, ff, cell - 10), font=ff, fill=ink, anchor="mm")
 
 
 def freehit(p: dict) -> bytes | None:
     """Kanal posti: ekspertlarning Free Hit tarkibi.
 
     `mode: "pre"` — tur oldidan (jamoa qiymati, tur, bankda; o'yinchi ostida narx
-    va qiyinlik rangidagi raqib); `"post"` — tur tugagach (to'plangan ochko, tur,
-    o'rtacha; o'yinchi ostida ochkosi, kapitanniki ikkilangan). Brend — darvoza
-    yonidagi ikki taxtada; pastda ligaga qo'shilish kodi va ulashishga ishora.
+    va egalik, qiyinlik rangida); `"post"` — tur tugagach (to'plangan ochko, tur,
+    o'rtacha; o'yinchi ostida ochkosi, kapitanniki ikkilangan). Brend — maydon
+    burchaklaridagi ikki oq taxtada; pastda liga kodi va ulashishga ishora.
     """
     if not p or not p.get("players"):
         return None
@@ -1485,8 +1477,9 @@ def freehit(p: dict) -> bytes | None:
 
     STATS_H = 92
     pitch_h = 30 + len(lines) * FH_LINE
-    bench_h = (56 + FH_LINE - 22) if bench else 0
-    height = 34 + 64 + 18 + STATS_H + 20 + pitch_h + (18 + bench_h if bench else 0) + 26 + 84 + 76
+    BENCH_K = 0.78                                 # zaxira kichikroq — e'tibor asosiy tarkibda
+    bench_h = (48 + int((FH_SHIRT_H + 84) * BENCH_K) + 22) if bench else 0
+    height = 34 + 64 + 18 + STATS_H + 20 + pitch_h + (18 + bench_h if bench else 0) + 84
     img = _canvas(height)
     draw = ImageDraw.Draw(img, "RGBA")
 
@@ -1497,9 +1490,11 @@ def freehit(p: dict) -> bytes | None:
     tw = draw.textlength(tag, font=tf) + 34
     draw.rounded_rectangle((W - PAD - tw, y + 9, W - PAD, y + 55), 23, fill=NEON)
     draw.text((W - PAD - tw / 2, y + 32), tag, font=tf, fill=ON_NEON, anchor="mm")
-    title = "EKSPERTLAR FREE HIT TARKIBI" + (" — NATIJA" if done else "")
-    draw.text((PAD, y + 32), fit(draw, title, _font("display", 50, 800), W - 2 * PAD - tw - 20),
-              font=_font("display", 50, 800), fill=INK, anchor="lm")
+    hf = _font("display", 50, 800)
+    hx = PAD
+    for part, colour in (("FPL", INK), ("UZBEKISTAN", NEON), (" EKSPERTLARI TARKIBI", INK)):
+        draw.text((hx, y + 32), part, font=hf, fill=colour, anchor="lm")
+        hx += draw.textlength(part, font=hf)
     y += 64 + 18
 
     # --- ko'rsatkichlar: bitta ixcham qator
@@ -1541,16 +1536,16 @@ def freehit(p: dict) -> bytes | None:
     pd.arc((pw / 2 - 120, pitch_h - 131, pw / 2 + 120, pitch_h + 109), 180, 360, fill=white, width=3)
     _paste_rounded(img, pitch, (x0, y), 28)
     # brend taxtalari — darvozabonning ikki yonida
-    board_w, board_h, by = 300, 78, y + 52
-    _brand_board(img, draw, (x0 + 30, by, x0 + 30 + board_w, by + board_h))
-    _brand_board(img, draw, (x1 - 30 - board_w, by, x1 - 30, by + board_h))
+    board_w, board_h, by = 270, 70, y + 40
+    _brand_board(img, draw, (x0 + 44, by, x0 + 44 + board_w, by + board_h))
+    _brand_board(img, draw, (x1 - 44 - board_w, by, x1 - 44, by + board_h))
 
-    def place(players: list[dict], yy: int, left: int, right: int) -> None:
+    def place(players: list[dict], yy: int, left: int, right: int, k: float = 1.0) -> None:
         n = len(players)
-        cell = min(214, (right - left - (n - 1) * 12) // n)
+        cell = min(int(214 * k), (right - left - (n - 1) * 12) // n)
         step = (right - left) / n
         for i, r in enumerate(players):
-            _fh_player(img, draw, int(left + step * (i + .5)), yy, r, cell, p.get("_codes"), done)
+            _fh_player(img, draw, int(left + step * (i + .5)), yy, r, cell, p.get("_codes"), done, k)
 
     for i, row in enumerate(lines):
         place(row, y + 24 + i * FH_LINE, x0 + 20, x1 - 20)
@@ -1560,26 +1555,18 @@ def freehit(p: dict) -> bytes | None:
         y += 18
         draw.rounded_rectangle((x0, y, x1, y + bench_h), 24, fill=PANEL, outline=LINE, width=2)
         draw.text((x0 + 28, y + 30), "ZAXIRA", font=_font("display", 28), fill=MUTED, anchor="lm")
-        place(bench, y + 40, x0 + 70, x1 - 70)
+        place(bench, y + 36, x0 + 150, x1 - 150, BENCH_K)
         y += bench_h
 
-    # --- ligaga taklif: kod yirik, ko'zga tashlanadigan joyda
-    y += 26
-    draw.rounded_rectangle((x0, y, x1, y + 84), 22, fill=(8, 44, 32), outline=(0, 150, 70), width=2)
-    lf = _font("display", 32)
-    label = "FPLUZBEKISTAN LIGASIGA QO'SHILING"
-    draw.text((x0 + 28, y + 42), label, font=lf, fill=INK, anchor="lm")
+    # --- pastki qator: kanal, liga kodi (kichik, lekin ko'rinadigan) va ulashishga ishora
+    cy = y + 40
+    ff = _font("display", 30)
+    draw.text((PAD, cy), "t.me/FPLUzbekistan", font=ff, fill=NEON, anchor="lm")
     code = str(p.get("league_code") or "")
     if code:
-        cf = _font("display", 40, 800)
-        cw = draw.textlength(code, font=cf) + 44
-        kf = _font("display", 26)
-        draw.text((x1 - 22 - cw - 14, y + 42), "KOD", font=kf, fill=MUTED, anchor="rm")
-        draw.rounded_rectangle((x1 - 22 - cw, y + 14, x1 - 22, y + 70), 16, fill=NEON)
-        draw.text((x1 - 22 - cw / 2, y + 42), code, font=cf, fill=ON_NEON, anchor="mm")
-    y += 84
-
-    cy = y + 40
-    draw.text((PAD, cy), "t.me/FPLUzbekistan", font=_font("display", 30), fill=NEON, anchor="lm")
+        fx = PAD + draw.textlength("t.me/FPLUzbekistan", font=ff) + 22
+        draw.text((fx, cy), "·  Liga kodi:", font=ff, fill=MUTED, anchor="lm")
+        draw.text((fx + draw.textlength("·  Liga kodi: ", font=ff), cy), code, font=ff,
+                  fill=INK, anchor="lm")
     _share_hint(draw, W - PAD, cy)
     return _png(img)
